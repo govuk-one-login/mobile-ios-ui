@@ -101,7 +101,7 @@ struct GDSCollectionScreenTests: GDSScreenFooterTesting {
         #expect(header.frame.height > 0)
         #expect(header.frame.maxY == 0)
         #expect(header.frame.width == collectionView.bounds.width)
-        #expect(collectionView.contentInset.top == header.frame.height)
+        #expect(collectionView.contentInset.top == header.frame.height + 16)
         // Scrolled to the very top, so the body is visible when the screen appears.
         #expect(collectionView.contentOffset.y == -collectionView.adjustedContentInset.top)
     }
@@ -112,7 +112,7 @@ struct GDSCollectionScreenTests: GDSScreenFooterTesting {
         layout(sut, at: CGSize(width: 390, height: 800))
         
         #expect(try #require(sut.collectionContent?.headerStackView).isHidden)
-        #expect(try #require(sut.collectionView).contentInset.top == 0)
+        #expect(try #require(sut.collectionView).contentInset.top == 16)
     }
     
     @Test("VoiceOver starts at the first body item, or the list when there is no body")
