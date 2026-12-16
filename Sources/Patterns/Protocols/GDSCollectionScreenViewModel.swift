@@ -23,7 +23,7 @@ import UIKit
 /// The screen manages the collection view's top and bottom `contentInset` (to make room
 /// for the body and the scrolling footer). Don't set those yourself.
 @MainActor
-public protocol GDSCollectionScreenViewModel: GDSScreenViewModel {
+public protocol GDSCollectionScreenViewModel {
     /// The layout for your sections. Called once, when the screen creates its collection
     /// view. Any layout can be used.
     func makeCollectionViewLayout() -> UICollectionViewLayout

@@ -120,7 +120,7 @@ final class CollectionScreenContent {
         scrollingFooterStackView.isHidden = footerHeight == 0
         
         var insets = collectionView.contentInset
-        insets.top = headerHeight
+        insets.top = headerHeight + DesignSystem.Spacing.default
         insets.bottom = footerHeight
         guard insets != collectionView.contentInset || !hasAppliedInsets else { return }
         

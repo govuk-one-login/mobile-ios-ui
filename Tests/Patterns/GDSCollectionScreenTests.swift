@@ -223,7 +223,7 @@ struct GDSCollectionScreenTests: GDSScreenFooterTesting {
 /// A collection screen view model with one full-width, 60pt row per item. It holds its
 /// data source, as a consumer's view model would.
 @MainActor
-private final class TestCollectionScreenViewModel: GDSCollectionScreenViewModel {
+private final class TestCollectionScreenViewModel: GDSCollectionScreenViewModel, GDSScreenViewModel {
     let screenStyle: GDSScreenStyle = .top
     let body: [any ContentViewModel]
     let movableFooter: [any ContentViewModel]

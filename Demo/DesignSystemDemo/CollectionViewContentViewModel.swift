@@ -5,7 +5,7 @@ import UIKit
 /// `GDSCollectionScreenViewModel`. The `body` appears above the list and the `footer` is
 /// pinned below. The list is an ordinary collection view with its own data source,
 /// layout and cells.
-final class DemoCollectionScreenViewModel: GDSCollectionScreenViewModel {
+final class DemoCollectionScreenViewModel: GDSCollectionScreenViewModel, GDSScreenViewModel {
     let screenStyle: GDSScreenStyle
     let body: [any ContentViewModel]
     let movableFooter: [any ContentViewModel]
