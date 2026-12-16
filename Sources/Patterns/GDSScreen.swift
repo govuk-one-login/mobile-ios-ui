@@ -3,19 +3,10 @@ import UIKit
 open class GDSScreen: BaseScreen, VoiceOverFocus {
     public var initialVoiceOverView: UIView {
         get throws {
-            if viewModel.screenStyle.usesScrollView {
-                guard let firstView = scrollViewInnerStackView.arrangedSubviews.first else {
-                    throw VoiceOverFocusError.notAvailable
-                }
-                return firstView
-            } else {
-                // Body items are wrapped in UIStackView via configureAsStackView.
-                // Filter by UIStackView to skip the trailing spacer view.
-                guard let firstView = bodyContainerStackView.arrangedSubviews.first(where: { $0 is UIStackView }) else {
-                    throw VoiceOverFocusError.notAvailable
-                }
-                return firstView
+            guard let firstView = scrollViewInnerStackView.arrangedSubviews.first else {
+                throw VoiceOverFocusError.notAvailable
             }
+            return firstView
         }
     }
     
@@ -32,12 +23,9 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     }
     
     private(set) lazy var containerStackView: UIStackView = {
-        let primaryContent: UIView = viewModel.screenStyle.usesScrollView
-            ? scrollView
-            : bodyContainerStackView
         let result = UIStackView(
             views: [
-                primaryContent,
+                scrollView,
                 bottomStackView
             ],
             spacing: .zero,
@@ -148,12 +136,6 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     
     open override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // Movable footer logic only applies when using a scroll view.
-        // When usesScrollView is false, body content manages its own scrolling
-        // so there is no need to move footer items into the scroll view.
-        guard viewModel.screenStyle.usesScrollView else { return }
-        // Running this synchronously / not from detached Task { } makes sure
-        // that the frames read in checkBottomStackHeight() are current.
         checkBottomStackHeight()
     }
     
@@ -174,9 +156,7 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         view.addSubview(containerStackView)
         containerStackView.bindToSuperviewSafeArea(ignoringEdges: viewModel.safeAreaEdgesToIgnore)
         view.backgroundColor = viewModel.backgroundColor
-        if viewModel.screenStyle.usesScrollView {
-            addRelativeViewConstraints()
-        }
+        addRelativeViewConstraints()
     }
     
     private func addRelativeViewConstraints() {
@@ -320,7 +300,7 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         isMovableFooterInScrollView = false
     }
     
-    private func configureAsStackView(_ view: some ContentViewModel) -> UIStackView {
+    private func configureAsStackView(_ view: any ContentViewModel) -> UIStackView {
         // Content that opts into hugging its intrinsic width (e.g. an outline
         // button) must not have both horizontal edges pinned by the wrapper stack,
         // otherwise it would be stretched to fill. Use its preferred alignment

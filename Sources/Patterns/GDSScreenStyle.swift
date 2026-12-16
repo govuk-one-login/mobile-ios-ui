@@ -5,8 +5,20 @@ public struct GDSScreenStyle {
     let horizontalAlignment: UIStackView.Alignment
     let defaultVerticalPadding: VerticalPadding
     let defaultHorizontalPadding: HorizontalPadding
-    let usesScrollView: Bool
     
+    public init(
+        verticalAlignment: VerticalScreenAlignment,
+        horizontalAlignment: UIStackView.Alignment,
+        defaultVerticalPadding: VerticalPadding = .vertical(8),
+        defaultHorizontalPadding: HorizontalPadding = .horizontal(16),
+    ) {
+        self.verticalAlignment = verticalAlignment
+        self.horizontalAlignment = horizontalAlignment
+        self.defaultVerticalPadding = defaultVerticalPadding
+        self.defaultHorizontalPadding = defaultHorizontalPadding
+    }
+    
+    @available(*, deprecated, message: "Do not use")
     public init(
         verticalAlignment: VerticalScreenAlignment,
         horizontalAlignment: UIStackView.Alignment,
@@ -18,7 +30,6 @@ public struct GDSScreenStyle {
         self.horizontalAlignment = horizontalAlignment
         self.defaultVerticalPadding = defaultVerticalPadding
         self.defaultHorizontalPadding = defaultHorizontalPadding
-        self.usesScrollView = usesScrollView
     }
 }
 
@@ -46,6 +57,7 @@ extension GDSScreenStyle {
     
     public static var error: Self { .centred }
     
+    @available(*, deprecated, message: "Do not use")
     public static var noScrollView: Self {
         GDSScreenStyle(
             verticalAlignment: .top,

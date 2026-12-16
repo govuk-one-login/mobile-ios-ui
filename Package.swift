@@ -29,7 +29,7 @@ let package = Package(
     name: "DesignSystem",
     defaultLocalization: "en",
     platforms: [
-        .iOS(.v15)
+        .iOS(.v18)
     ],
     products: [
         .library(

@@ -1,8 +1,11 @@
 import DesignSystem
 import UIKit
 
-/// A demo ContentViewModel that embeds a UICollectionView as body content
-/// to demonstrate the .noScrollView GDSScreenStyle with self-scrolling content.
+/// A demo ContentViewModel that embeds a collection view as body content.
+///
+/// Uses `GDSCollectionView`: GDSScreen owns the scrolling, and the collection view
+/// sizes itself to its content, so it scrolls with the rest of the screen and the
+/// movable footer can still move into the scroll view at large text sizes.
 struct DemoCollectionViewContentViewModel: ContentViewModel {
     typealias ViewType = DemoCollectionContentView
     
@@ -13,22 +16,24 @@ struct DemoCollectionViewContentViewModel: ContentViewModel {
     let items: [String]
 }
 
-/// A demo-only ContentView that wraps a UICollectionView
+/// A demo-only ContentView that wraps a GDSCollectionView
 final class DemoCollectionContentView: UIView, ContentView {
     typealias Content = DemoCollectionViewContentViewModel
     
-    private let collectionView: UICollectionView
+    private let collectionView: GDSCollectionView
     private let items: [String]
     
     required init(viewModel: DemoCollectionViewContentViewModel) {
         self.items = viewModel.items
         
+        // No `estimatedItemSize`: the cells are a fixed height from
+        // `sizeForItemAt`, which keeps `contentSize` (and so the view's height)
+        // deterministic. Mixing self-sizing with a delegate size can loop.
         let layout = UICollectionViewFlowLayout()
-        layout.estimatedItemSize = CGSize(width: 200, height: 60)
         layout.minimumLineSpacing = 8
         layout.sectionInset = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
         
-        self.collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        self.collectionView = GDSCollectionView(collectionViewLayout: layout)
         super.init(frame: .zero)
         
         collectionView.register(DemoCell.self, forCellWithReuseIdentifier: "DemoCell")
@@ -69,7 +74,10 @@ extension DemoCollectionContentView: UICollectionViewDataSource {
 extension DemoCollectionContentView: UICollectionViewDelegateFlowLayout {
     func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
         let insets = (collectionViewLayout as? UICollectionViewFlowLayout)?.sectionInset ?? .zero
-        let width = collectionView.bounds.width - insets.left - insets.right
+        // Clamped: the collection view has zero width on the first layout pass.
+        let width = max(0, collectionView.bounds.width - insets.left - insets.right)
+        // TEMP DIAGNOSTIC: remove once the rotation width issue is understood.
+        print("Demo sizeForItemAt \(indexPath.item): collection view width \(collectionView.bounds.width), item width \(width)")
         return CGSize(width: width, height: 60)
     }
 }

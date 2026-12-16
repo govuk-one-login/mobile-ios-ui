@@ -28,7 +28,6 @@ class ViewController: UITableViewController {
         // Screen patterns
         case gdsScreen
         case footerResizing
-        case noScrollViewScreen
         case collectionViewScreen
         case navigationBarButton
         case backgroundColors
@@ -46,7 +45,6 @@ class ViewController: UITableViewController {
             case .scaledFont: return "Scaled Font (SwiftUI)"
             case .gdsScreen: return "GDSScreen"
             case .footerResizing: return "Footer Resizing GDSScreen"
-            case .noScrollViewScreen: return "No Scroll View GDSScreen"
             case .collectionViewScreen: return "Collection View GDSScreen"
             case .navigationBarButton: return "NavigationBarButton Examples"
             case .backgroundColors: return "Background Colors GDSScreen"
@@ -58,7 +56,7 @@ class ViewController: UITableViewController {
             switch self {
             case .buttons, .progressIndicator, .text, .errorIcons, .rows, .lists, .cards, .scaledFont:
                 return "Components"
-            case .gdsScreen, .footerResizing, .noScrollViewScreen, .collectionViewScreen, .navigationBarButton, .backgroundColors:
+            case .gdsScreen, .footerResizing, .collectionViewScreen, .navigationBarButton, .backgroundColors:
                 return "Screens & Patterns"
             case .qrScanner:
                 return "Shared Screens"
@@ -157,8 +155,6 @@ class ViewController: UITableViewController {
         case .footerResizing:
             let screen = GDSScreen(viewModel: gdsFooterResizingScreenViewModel)
             navigationController?.pushViewController(screen, animated: true)
-        case .noScrollViewScreen:
-            pushNoScrollViewGDSScreen()
         case .collectionViewScreen:
             pushCollectionViewGDSScreen()
         case .navigationBarButton:
@@ -186,11 +182,6 @@ class ViewController: UITableViewController {
 
     func pushGDSScreen() {
         let screen = GDSScreen(viewModel: gdsScreenViewModel)
-        navigationController?.pushViewController(screen, animated: true)
-    }
-
-    func pushNoScrollViewGDSScreen() {
-        let screen = GDSScreen(viewModel: gdsNoScrollViewScreenViewModel)
         navigationController?.pushViewController(screen, animated: true)
     }
 

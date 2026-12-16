@@ -47,13 +47,12 @@ open class BaseScreen: UIViewController {
     
     open override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
-        Task { @MainActor in
-            if let screen = self as? VoiceOverFocus {
-                UIAccessibility.post(
-                    notification: .screenChanged,
-                    argument: try screen.initialVoiceOverView
-                )
-            }
+        if let screen = self as? VoiceOverFocus,
+           let view = try? screen.initialVoiceOverView {
+            UIAccessibility.post(
+                notification: .screenChanged,
+                argument: view
+            )
         }
     }
     
