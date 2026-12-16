@@ -10,18 +10,18 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         }
     }
     
-    /// The first view in the scrolling area, which receives VoiceOver focus when
-    /// the screen appears. A subclass with a different scrolling area overrides this.
-    var firstScrollingContentView: UIView? {
-        scrollViewInnerStackView.arrangedSubviews.first
-    }
-    
-    /// The view that fills the space above the pinned footer and does the scrolling.
-    /// A subclass with a different scrolling area (``GDSCollectionScreen``) overrides
-    /// this; the footer handling around it is shared.
-    var scrollingContentView: UIView {
-        scrollView
-    }
+    /// The collection view and the body and footer laid out around it, when the view
+    /// model is a ``GDSCollectionScreenViewModel``.
+    private(set) lazy var collectionContent: CollectionScreenContent? = {
+        guard let collectionViewModel = viewModel as? GDSCollectionScreenViewModel else {
+            return nil
+        }
+        return CollectionScreenContent(
+            layout: collectionViewModel.makeCollectionViewLayout(),
+            bodyViews: viewModel.body.map { configureAsStackView($0) },
+            horizontalAlignment: viewModel.screenStyle.horizontalAlignment
+        )
+    }()
     
     /// Directs keyboard / Full Keyboard Access focus as it enters this screen when
     /// the view model conforms to ``KeyboardFocus`` and names a view that exists in
@@ -126,7 +126,10 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     
     open override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        // Decides whether the movable footer belongs in the scrolling area, before
+        // the collection view's header and footer are placed.
         checkBottomStackHeight()
+        collectionContent?.layoutHeaderAndScrollingFooter()
     }
     
     open override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -147,12 +150,6 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         containerStackView.bindToSuperviewSafeArea(ignoringEdges: viewModel.safeAreaEdgesToIgnore)
         view.backgroundColor = viewModel.backgroundColor
         configureScrollingContent()
-    }
-    
-    /// Sets up the scrolling area once it is in the view hierarchy. A subclass with a
-    /// different scrolling area overrides this.
-    func configureScrollingContent() {
-        addRelativeViewConstraints()
     }
     
     private func addRelativeViewConstraints() {
@@ -291,24 +288,6 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         isMovableFooterInScrollView = false
     }
     
-    /// Places the movable footer at the end of the scrolling area, after the body.
-    /// A subclass with a different scrolling area overrides this and
-    /// ``removeMovableFooterFromScrollingContent(_:)``.
-    func addMovableFooterToScrollingContent(_ views: [UIView]) {
-        for view in views {
-            scrollViewInnerStackView.addArrangedSubview(view)
-        }
-    }
-    
-    /// Removes the movable footer from the scrolling area so it can return to the
-    /// pinned footer.
-    func removeMovableFooterFromScrollingContent(_ views: [UIView]) {
-        for view in views {
-            scrollViewInnerStackView.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
-    }
-    
     func configureAsStackView(_ view: any ContentViewModel) -> UIStackView {
         // Content that opts into hugging its intrinsic width (e.g. an outline
         // button) must not have both horizontal edges pinned by the wrapper stack,
@@ -336,5 +315,69 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
             trailing: view.horizontalPadding?.trailingPadding ?? viewModel.screenStyle.defaultHorizontalPadding.trailingPadding
         )
         return stackView
+    }
+}
+
+// MARK: - Scrolling area
+
+// A scroll view holding the body, or a collection view when the view model is a
+// `GDSCollectionScreenViewModel`. The footer handling around it is the same either way.
+extension GDSScreen {
+    /// The screen's list, when its view model is a ``GDSCollectionScreenViewModel``;
+    /// `nil` otherwise. Set up in ``GDSCollectionScreenViewModel/collectionViewDidLoad(_:)``.
+    public var collectionView: UICollectionView? {
+        collectionContent?.collectionView
+    }
+    
+    /// The view that fills the space above the pinned footer and does the scrolling.
+    var scrollingContentView: UIView {
+        collectionContent?.collectionView ?? scrollView
+    }
+    
+    /// The first view in the scrolling area, which receives VoiceOver focus when
+    /// the screen appears.
+    var firstScrollingContentView: UIView? {
+        if let collectionContent {
+            return collectionContent.firstView
+        }
+        return scrollViewInnerStackView.arrangedSubviews.first
+    }
+    
+    /// Sets up the scrolling area once it is in the view hierarchy.
+    func configureScrollingContent() {
+        guard let collectionContent,
+              let collectionViewModel = viewModel as? GDSCollectionScreenViewModel else {
+            addRelativeViewConstraints()
+            return
+        }
+        collectionContent.install(in: self)
+        collectionViewModel.collectionViewDidLoad(collectionContent.collectionView)
+    }
+    
+    /// Places the movable footer at the end of the scrolling area: after the body, or
+    /// below a collection view's sections.
+    func addMovableFooterToScrollingContent(_ views: [UIView]) {
+        if let collectionContent {
+            collectionContent.addMovableFooter(views)
+            view.setNeedsLayout()
+            return
+        }
+        for view in views {
+            scrollViewInnerStackView.addArrangedSubview(view)
+        }
+    }
+    
+    /// Removes the movable footer from the scrolling area so it can return to the
+    /// pinned footer.
+    func removeMovableFooterFromScrollingContent(_ views: [UIView]) {
+        if let collectionContent {
+            collectionContent.removeMovableFooter(views)
+            view.setNeedsLayout()
+            return
+        }
+        for view in views {
+            scrollViewInnerStackView.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
     }
 }

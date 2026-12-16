@@ -186,10 +186,11 @@ class ViewController: UITableViewController {
     }
 
     func pushCollectionViewGDSScreen() {
-        let screen = DemoCollectionScreen(
-            viewModel: gdsCollectionViewScreenViewModel,
+        let viewModel = DemoCollectionScreenViewModel(
+            content: gdsCollectionViewScreenViewModel,
             items: (1...30).map { "Item \($0)" }
         )
+        let screen = GDSScreen(viewModel: viewModel)
         navigationController?.pushViewController(screen, animated: true)
     }
 

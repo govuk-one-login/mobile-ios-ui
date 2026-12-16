@@ -2,40 +2,88 @@
 import Testing
 import UIKit
 
+/// A ``GDSScreen`` whose view model is a ``GDSCollectionScreenViewModel``.
 @MainActor
 struct GDSCollectionScreenTests: GDSScreenFooterTesting {
-    // MARK: - Structure
+    /// A movable footer tall enough to move on a short (landscape) screen but not a tall one.
+    private static var threeButtons: [any ContentViewModel] {
+        [
+            GDSButtonViewModel(title: "One", style: .primary, buttonAction: .action({})),
+            GDSButtonViewModel(title: "Two", style: .secondary, buttonAction: .action({})),
+            GDSButtonViewModel(title: "Three", style: .secondary, buttonAction: .action({}))
+        ]
+    }
     
-    @Test("The collection view is the screen's scrolling area, above the pinned footer")
-    func collectionViewIsTheScrollingArea() {
-        let sut = makeScreen()
+    // MARK: - Choosing the scrolling area
+    
+    @Test("A plain view model keeps the scroll view and has no collection view")
+    func plainViewModelUsesTheScrollView() {
+        let sut = GDSScreen(viewModel: TestGDSScreenViewModel(
+            screenStyle: .top,
+            body: [GDSTextViewModel(title: "Body text")],
+            movableFooter: [],
+            footer: []
+        ))
         sut.loadViewIfNeeded()
         
-        #expect(sut.containerStackView.arrangedSubviews.first === sut.collectionView)
+        #expect(sut.collectionView == nil)
+        #expect(sut.collectionContent == nil)
+        #expect(sut.containerStackView.arrangedSubviews.first === sut.scrollView)
+    }
+    
+    @Test("A collection view model makes the collection view the scrolling area, above the pinned footer")
+    func collectionViewIsTheScrollingArea() throws {
+        let sut = makeScreen().screen
+        sut.loadViewIfNeeded()
+        
+        let collectionView = try #require(sut.collectionView)
+        #expect(sut.containerStackView.arrangedSubviews.first === collectionView)
         #expect(sut.containerStackView.arrangedSubviews.last === sut.bottomStackView)
         #expect(!sut.view.allSubviews.contains { $0 === sut.scrollView })
     }
     
-    @Test("The screen leaves the data source and delegate to the consumer")
-    func dataSourceAndDelegateBelongToTheConsumer() {
-        let sut = makeScreen(dataSource: nil)
-        sut.loadViewIfNeeded()
+    @Test("The view model gets the screen's collection view once the view loads, exactly once")
+    func collectionViewDidLoadIsCalledOnce() throws {
+        let (sut, viewModel) = makeScreen()
+        #expect(viewModel.loadedCollectionViews.isEmpty)
         
-        #expect(sut.collectionView.dataSource == nil)
-        #expect(sut.collectionView.delegate == nil)
+        sut.loadViewIfNeeded()
+        sut.view.setNeedsLayout()
+        sut.view.layoutIfNeeded()
+        
+        #expect(viewModel.loadedCollectionViews.count == 1)
+        #expect(viewModel.loadedCollectionViews.first === sut.collectionView)
     }
     
-    @Test("Sections and index paths are exactly the consumer's")
-    func sectionsAreTheConsumers() {
-        let dataSource = TestListDataSource(itemCounts: [3, 5])
-        let sut = makeScreen(dataSource: dataSource)
+    @Test("The screen leaves the data source and delegate to the view model")
+    func dataSourceAndDelegateBelongToTheViewModel() throws {
+        let sut = makeScreen(dataSource: nil).screen
+        sut.loadViewIfNeeded()
+        
+        let collectionView = try #require(sut.collectionView)
+        #expect(collectionView.dataSource == nil)
+        #expect(collectionView.delegate == nil)
+    }
+    
+    @Test("The view model can replace the collection view's default identifier")
+    func viewModelCanSetTheIdentifier() throws {
+        let sut = makeScreen(accessibilityIdentifier: "custom-list").screen
+        sut.loadViewIfNeeded()
+        
+        #expect(try #require(sut.collectionView).accessibilityIdentifier == "custom-list")
+    }
+    
+    @Test("Sections and index paths are exactly the view model's")
+    func sectionsAreTheViewModels() throws {
+        let sut = makeScreen(dataSource: TestListDataSource(itemCounts: [3, 5])).screen
         layout(sut, at: CGSize(width: 390, height: 800))
+        let collectionView = try #require(sut.collectionView)
         
-        #expect(sut.collectionView.numberOfSections == 2)
-        #expect(sut.collectionView.numberOfItems(inSection: 0) == 3)
-        #expect(sut.collectionView.numberOfItems(inSection: 1) == 5)
+        #expect(collectionView.numberOfSections == 2)
+        #expect(collectionView.numberOfItems(inSection: 0) == 3)
+        #expect(collectionView.numberOfItems(inSection: 1) == 5)
         
-        let cell = sut.collectionView.cellForItem(at: IndexPath(item: 2, section: 1))
+        let cell = collectionView.cellForItem(at: IndexPath(item: 2, section: 1))
         #expect(cell?.accessibilityIdentifier == "item-1-2")
     }
     
@@ -43,54 +91,57 @@ struct GDSCollectionScreenTests: GDSScreenFooterTesting {
     
     @Test("The body sits above the sections, is in view at the top, and has room made for it")
     func bodyIsAboveTheSections() throws {
-        let sut = makeScreen(body: [GDSTextViewModel(title: "Body text")])
+        let sut = makeScreen(body: [GDSTextViewModel(title: "Body text")]).screen
         layout(sut, at: CGSize(width: 390, height: 800))
+        let collectionView = try #require(sut.collectionView)
+        let header = try #require(sut.collectionContent?.headerStackView)
         
-        let header = sut.headerStackView
-        #expect(header.superview === sut.collectionView)
+        #expect(header.superview === collectionView)
         #expect(!header.isHidden)
         #expect(header.frame.height > 0)
         #expect(header.frame.maxY == 0)
-        #expect(header.frame.width == sut.collectionView.bounds.width)
-        #expect(sut.collectionView.contentInset.top == header.frame.height)
+        #expect(header.frame.width == collectionView.bounds.width)
+        #expect(collectionView.contentInset.top == header.frame.height)
         // Scrolled to the very top, so the body is visible when the screen appears.
-        #expect(sut.collectionView.contentOffset.y == -sut.collectionView.adjustedContentInset.top)
+        #expect(collectionView.contentOffset.y == -collectionView.adjustedContentInset.top)
     }
     
     @Test("With no body, nothing is added above the sections")
-    func noBody() {
-        let sut = makeScreen(body: [])
+    func noBody() throws {
+        let sut = makeScreen(body: []).screen
         layout(sut, at: CGSize(width: 390, height: 800))
         
-        #expect(sut.headerStackView.isHidden)
-        #expect(sut.collectionView.contentInset.top == 0)
+        #expect(try #require(sut.collectionContent?.headerStackView).isHidden)
+        #expect(try #require(sut.collectionView).contentInset.top == 0)
     }
     
     @Test("VoiceOver starts at the first body item, or the list when there is no body")
     func initialVoiceOverView() throws {
-        let withBody = makeScreen(body: [GDSTextViewModel(title: "Body text")])
+        let withBody = makeScreen(body: [GDSTextViewModel(title: "Body text")]).screen
         withBody.loadViewIfNeeded()
-        #expect(try withBody.initialVoiceOverView === withBody.headerStackView.arrangedSubviews.first)
+        let firstBodyItem = try #require(withBody.collectionContent?.headerStackView.arrangedSubviews.first)
+        #expect(try withBody.initialVoiceOverView === firstBodyItem)
         
-        let withoutBody = makeScreen(body: [])
+        let withoutBody = makeScreen(body: []).screen
         withoutBody.loadViewIfNeeded()
         #expect(try withoutBody.initialVoiceOverView === withoutBody.collectionView)
     }
     
     // MARK: - Width changes
     
-    @Test("Cells follow the width when the screen goes from portrait to landscape")
+    @Test("Cells and the body follow the width when the screen goes from portrait to landscape")
     func cellsFollowTheWidth() throws {
-        let sut = makeScreen()
+        let sut = makeScreen().screen
         layout(sut, at: CGSize(width: 390, height: 800))
-        let portraitCell = try #require(sut.collectionView.cellForItem(at: IndexPath(item: 0, section: 0)))
-        #expect(portraitCell.frame.width == sut.collectionView.bounds.width)
+        let collectionView = try #require(sut.collectionView)
+        let portraitCell = try #require(collectionView.cellForItem(at: IndexPath(item: 0, section: 0)))
+        #expect(portraitCell.frame.width == collectionView.bounds.width)
         
         layout(sut, at: CGSize(width: 800, height: 390))
-        let landscapeCell = try #require(sut.collectionView.cellForItem(at: IndexPath(item: 0, section: 0)))
-        #expect(sut.collectionView.bounds.width == 800)
-        #expect(landscapeCell.frame.width == sut.collectionView.bounds.width)
-        #expect(sut.headerStackView.frame.width == 800)
+        let landscapeCell = try #require(collectionView.cellForItem(at: IndexPath(item: 0, section: 0)))
+        #expect(collectionView.bounds.width == 800)
+        #expect(landscapeCell.frame.width == collectionView.bounds.width)
+        #expect(sut.collectionContent?.headerStackView.frame.width == 800)
     }
     
     // MARK: - Movable footer
@@ -100,62 +151,53 @@ struct GDSCollectionScreenTests: GDSScreenFooterTesting {
     and returns to the pinned footer when there is room again
     """)
     func movableFooterMovesBelowTheSections() throws {
-        let sut = makeScreen(
-            movableFooter: [
-                GDSButtonViewModel(title: "One", style: .primary, buttonAction: .action({})),
-                GDSButtonViewModel(title: "Two", style: .secondary, buttonAction: .action({})),
-                GDSButtonViewModel(title: "Three", style: .secondary, buttonAction: .action({}))
-            ]
-        )
+        let sut = makeScreen(movableFooter: Self.threeButtons).screen
         let portrait = CGSize(width: 390, height: 800)
         let landscape = CGSize(width: 800, height: 220)
         
         // Short relative to the screen: pinned.
         layout(sut, at: portrait)
+        let collectionView = try #require(sut.collectionView)
+        let scrollingFooter = try #require(sut.collectionContent?.scrollingFooterStackView)
         #expect(sut.isMovableFooterInScrollView == false)
         #expect(sut.bottomStackView.arrangedSubviews.count == 3)
-        #expect(sut.scrollingFooterStackView.isHidden)
-        #expect(sut.collectionView.contentInset.bottom == 0)
+        #expect(scrollingFooter.isHidden)
+        #expect(collectionView.contentInset.bottom == 0)
         
         // More than a third of a short screen: below the sections, scrolling with them.
         layout(sut, at: landscape)
         #expect(sut.isMovableFooterInScrollView == true)
         #expect(sut.bottomStackView.arrangedSubviews.isEmpty)
-        #expect(sut.scrollingFooterStackView.arrangedSubviews.count == 3)
-        #expect(!sut.scrollingFooterStackView.isHidden)
-        #expect(sut.scrollingFooterStackView.frame.minY == sut.collectionView.contentSize.height)
-        #expect(sut.scrollingFooterStackView.frame.height > 0)
-        #expect(sut.collectionView.contentInset.bottom == sut.scrollingFooterStackView.frame.height)
+        #expect(scrollingFooter.arrangedSubviews.count == 3)
+        #expect(!scrollingFooter.isHidden)
+        #expect(scrollingFooter.frame.minY == collectionView.contentSize.height)
+        #expect(scrollingFooter.frame.height > 0)
+        #expect(collectionView.contentInset.bottom == scrollingFooter.frame.height)
         
         // Room again: back to the pinned footer.
         layout(sut, at: portrait)
         #expect(sut.isMovableFooterInScrollView == false)
         #expect(sut.bottomStackView.arrangedSubviews.count == 3)
-        #expect(sut.scrollingFooterStackView.arrangedSubviews.isEmpty)
-        #expect(sut.collectionView.contentInset.bottom == 0)
+        #expect(scrollingFooter.arrangedSubviews.isEmpty)
+        #expect(collectionView.contentInset.bottom == 0)
     }
     
     @Test("The scrolling footer follows the end of the content when the data changes")
     func scrollingFooterFollowsTheContent() throws {
         let dataSource = TestListDataSource(itemCounts: [3])
-        let sut = makeScreen(
-            dataSource: dataSource,
-            movableFooter: [
-                GDSButtonViewModel(title: "One", style: .primary, buttonAction: .action({})),
-                GDSButtonViewModel(title: "Two", style: .secondary, buttonAction: .action({})),
-                GDSButtonViewModel(title: "Three", style: .secondary, buttonAction: .action({}))
-            ]
-        )
+        let sut = makeScreen(dataSource: dataSource, movableFooter: Self.threeButtons).screen
         layout(sut, at: CGSize(width: 800, height: 220))
+        let collectionView = try #require(sut.collectionView)
+        let scrollingFooter = try #require(sut.collectionContent?.scrollingFooterStackView)
         #expect(sut.isMovableFooterInScrollView == true)
-        let shortContentHeight = sut.collectionView.contentSize.height
+        let shortContentHeight = collectionView.contentSize.height
         
         dataSource.itemCounts = [10]
-        sut.collectionView.reloadData()
-        sut.collectionView.layoutIfNeeded()
+        collectionView.reloadData()
+        collectionView.layoutIfNeeded()
         
-        #expect(sut.collectionView.contentSize.height > shortContentHeight)
-        #expect(sut.scrollingFooterStackView.frame.minY == sut.collectionView.contentSize.height)
+        #expect(collectionView.contentSize.height > shortContentHeight)
+        #expect(scrollingFooter.frame.minY == collectionView.contentSize.height)
     }
     
     // MARK: - Helpers
@@ -163,34 +205,63 @@ struct GDSCollectionScreenTests: GDSScreenFooterTesting {
     private func makeScreen(
         dataSource: TestListDataSource? = TestListDataSource(itemCounts: [3]),
         body: [any ContentViewModel] = [GDSTextViewModel(title: "Body text")],
-        movableFooter: [any ContentViewModel] = []
-    ) -> GDSCollectionScreen {
-        let viewModel = TestGDSScreenViewModel(
-            screenStyle: .top,
+        movableFooter: [any ContentViewModel] = [],
+        accessibilityIdentifier: String? = nil
+    ) -> (screen: GDSScreen, viewModel: TestCollectionScreenViewModel) {
+        let viewModel = TestCollectionScreenViewModel(
             body: body,
             movableFooter: movableFooter,
-            footer: []
+            dataSource: dataSource,
+            accessibilityIdentifier: accessibilityIdentifier
         )
-        let sut = GDSCollectionScreen(viewModel: viewModel, collectionViewLayout: Self.makeListLayout())
-        sut.collectionView.register(UICollectionViewCell.self, forCellWithReuseIdentifier: TestListDataSource.reuseIdentifier)
-        if let dataSource {
-            sut.collectionView.dataSource = dataSource
-            // Kept alive for the test: the collection view holds it weakly.
-            retainedDataSources.append(dataSource)
-        }
-        return sut
+        return (GDSScreen(viewModel: viewModel), viewModel)
+    }
+}
+
+// MARK: - Test types
+
+/// A collection screen view model with one full-width, 60pt row per item. It holds its
+/// data source, as a consumer's view model would.
+@MainActor
+private final class TestCollectionScreenViewModel: GDSCollectionScreenViewModel {
+    let screenStyle: GDSScreenStyle = .top
+    let body: [any ContentViewModel]
+    let movableFooter: [any ContentViewModel]
+    let footer: [any ContentViewModel] = []
+    
+    /// Every collection view passed to ``collectionViewDidLoad(_:)``.
+    private(set) var loadedCollectionViews: [UICollectionView] = []
+    
+    private let dataSource: TestListDataSource?
+    private let accessibilityIdentifier: String?
+    
+    init(
+        body: [any ContentViewModel],
+        movableFooter: [any ContentViewModel],
+        dataSource: TestListDataSource?,
+        accessibilityIdentifier: String?
+    ) {
+        self.body = body
+        self.movableFooter = movableFooter
+        self.dataSource = dataSource
+        self.accessibilityIdentifier = accessibilityIdentifier
     }
     
-    /// One full-width, 60pt row per item.
-    private static func makeListLayout() -> UICollectionViewLayout {
+    func makeCollectionViewLayout() -> UICollectionViewLayout {
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(60))
         let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
         return UICollectionViewCompositionalLayout(section: NSCollectionLayoutSection(group: group))
     }
+    
+    func collectionViewDidLoad(_ collectionView: UICollectionView) {
+        loadedCollectionViews.append(collectionView)
+        collectionView.register(UICollectionViewCell.self, forCellWithReuseIdentifier: TestListDataSource.reuseIdentifier)
+        collectionView.dataSource = dataSource
+        if let accessibilityIdentifier {
+            collectionView.accessibilityIdentifier = accessibilityIdentifier
+        }
+    }
 }
-
-/// Test data sources live for the duration of the test process; there are few.
-@MainActor private var retainedDataSources: [TestListDataSource] = []
 
 @MainActor
 private final class TestListDataSource: NSObject, UICollectionViewDataSource {

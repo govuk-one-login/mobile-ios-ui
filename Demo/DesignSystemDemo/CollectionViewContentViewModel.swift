@@ -1,25 +1,38 @@
 import DesignSystem
 import UIKit
 
-/// A demo `GDSCollectionScreen`: the screen's `body` appears above the list and its
-/// `footer` is pinned below. The list is an ordinary collection view with its own
-/// data source, layout and cells.
-final class DemoCollectionScreen: GDSCollectionScreen {
+/// A demo collection screen: a `GDSScreen` whose view model is a
+/// `GDSCollectionScreenViewModel`. The `body` appears above the list and the `footer` is
+/// pinned below. The list is an ordinary collection view with its own data source,
+/// layout and cells.
+final class DemoCollectionScreenViewModel: GDSCollectionScreenViewModel {
+    let screenStyle: GDSScreenStyle
+    let body: [any ContentViewModel]
+    let movableFooter: [any ContentViewModel]
+    let footer: [any ContentViewModel]
+    let backgroundColor: UIColor?
+    let footerBackgroundColor: UIColor?
+    
     /// Retained here, as the collection view holds its data source weakly.
     private let dataSource: DemoCollectionDataSource
     
-    init(viewModel: GDSScreenViewModel, items: [String]) {
+    /// - Parameters:
+    ///   - content: The screen's body and footers.
+    ///   - items: The list's items.
+    init(content: GDSScreenViewModel, items: [String]) {
+        screenStyle = content.screenStyle
+        body = content.body
+        movableFooter = content.movableFooter
+        footer = content.footer
+        backgroundColor = content.backgroundColor
+        footerBackgroundColor = content.footerBackgroundColor
         dataSource = DemoCollectionDataSource(items: items)
-        super.init(viewModel: viewModel, collectionViewLayout: Self.makeLayout())
-        
-        collectionView.register(DemoCell.self, forCellWithReuseIdentifier: DemoCell.reuseIdentifier)
-        collectionView.dataSource = dataSource
     }
     
     /// One full-width item per row. Widths are relative to the collection view and
     /// heights are estimated, so each cell sizes itself to its text: it grows with
     /// Dynamic Type and follows the width when the device rotates.
-    private static func makeLayout() -> UICollectionViewLayout {
+    func makeCollectionViewLayout() -> UICollectionViewLayout {
         let size = NSCollectionLayoutSize(
             widthDimension: .fractionalWidth(1),
             heightDimension: .estimated(60)
@@ -32,6 +45,11 @@ final class DemoCollectionScreen: GDSCollectionScreen {
         section.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
         
         return UICollectionViewCompositionalLayout(section: section)
+    }
+    
+    func collectionViewDidLoad(_ collectionView: UICollectionView) {
+        collectionView.register(DemoCell.self, forCellWithReuseIdentifier: DemoCell.reuseIdentifier)
+        collectionView.dataSource = dataSource
     }
 }
 
