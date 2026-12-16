@@ -3,11 +3,24 @@ import UIKit
 open class GDSScreen: BaseScreen, VoiceOverFocus {
     public var initialVoiceOverView: UIView {
         get throws {
-            guard let firstView = scrollViewInnerStackView.arrangedSubviews.first else {
+            guard let firstView = firstScrollingContentView else {
                 throw VoiceOverFocusError.notAvailable
             }
             return firstView
         }
+    }
+    
+    /// The first view in the scrolling area, which receives VoiceOver focus when
+    /// the screen appears. A subclass with a different scrolling area overrides this.
+    var firstScrollingContentView: UIView? {
+        scrollViewInnerStackView.arrangedSubviews.first
+    }
+    
+    /// The view that fills the space above the pinned footer and does the scrolling.
+    /// A subclass with a different scrolling area (``GDSCollectionScreen``) overrides
+    /// this; the footer handling around it is shared.
+    var scrollingContentView: UIView {
+        scrollView
     }
     
     /// Directs keyboard / Full Keyboard Access focus as it enters this screen when
@@ -25,36 +38,13 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     private(set) lazy var containerStackView: UIStackView = {
         let result = UIStackView(
             views: [
-                scrollView,
+                scrollingContentView,
                 bottomStackView
             ],
             spacing: .zero,
             distribution: .fill
         )
         result.accessibilityIdentifier = "gds-screen-container-stack-view"
-        return result
-    }()
-    
-    private(set) lazy var bodyContainerStackView: UIStackView = {
-        let bodyViews = viewModel.body.map { configureAsStackView($0) }
-        // A spacer view absorbs remaining vertical space so that body content
-        // stays at its intrinsic size at the top. Without this, the stack view's
-        // .fill distribution would stretch body items to fill the available area,
-        // causing buttons and labels to grow beyond their intended height.
-        let spacer = UIView()
-        spacer.setContentHuggingPriority(.defaultLow, for: .vertical)
-        spacer.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
-        spacer.isAccessibilityElement = false
-        spacer.accessibilityElementsHidden = true
-        let result = UIStackView(
-            views: bodyViews + [spacer],
-            spacing: .zero,
-            alignment: viewModel.screenStyle.horizontalAlignment,
-            distribution: .fill
-        )
-        result.isLayoutMarginsRelativeArrangement = true
-        result.directionalLayoutMargins.bottom = DesignSystem.Spacing.small
-        result.accessibilityIdentifier = "gds-screen-body-container-stack-view"
         return result
     }()
     
@@ -156,6 +146,12 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         view.addSubview(containerStackView)
         containerStackView.bindToSuperviewSafeArea(ignoringEdges: viewModel.safeAreaEdgesToIgnore)
         view.backgroundColor = viewModel.backgroundColor
+        configureScrollingContent()
+    }
+    
+    /// Sets up the scrolling area once it is in the view hierarchy. A subclass with a
+    /// different scrolling area overrides this.
+    func configureScrollingContent() {
         addRelativeViewConstraints()
     }
     
@@ -264,9 +260,7 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         }
         
         // add to scroll view
-        for view in movableFooterViews {
-            scrollViewInnerStackView.addArrangedSubview(view)
-        }
+        addMovableFooterToScrollingContent(movableFooterViews)
         
         // Collapse bottom stack if it's empty, so it stops occupying height under the
         // container. Leaving it visible-but-empty makes the "should the footer
@@ -279,10 +273,7 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     
     func movableFooterToBottomStackView() {
         // remove from scroll view
-        for view in movableFooterViews {
-            scrollViewInnerStackView.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
+        removeMovableFooterFromScrollingContent(movableFooterViews)
         
         // add to stack
         for view in movableFooterViews.reversed() {
@@ -300,7 +291,25 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         isMovableFooterInScrollView = false
     }
     
-    private func configureAsStackView(_ view: any ContentViewModel) -> UIStackView {
+    /// Places the movable footer at the end of the scrolling area, after the body.
+    /// A subclass with a different scrolling area overrides this and
+    /// ``removeMovableFooterFromScrollingContent(_:)``.
+    func addMovableFooterToScrollingContent(_ views: [UIView]) {
+        for view in views {
+            scrollViewInnerStackView.addArrangedSubview(view)
+        }
+    }
+    
+    /// Removes the movable footer from the scrolling area so it can return to the
+    /// pinned footer.
+    func removeMovableFooterFromScrollingContent(_ views: [UIView]) {
+        for view in views {
+            scrollViewInnerStackView.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+    }
+    
+    func configureAsStackView(_ view: any ContentViewModel) -> UIStackView {
         // Content that opts into hugging its intrinsic width (e.g. an outline
         // button) must not have both horizontal edges pinned by the wrapper stack,
         // otherwise it would be stretched to fill. Use its preferred alignment

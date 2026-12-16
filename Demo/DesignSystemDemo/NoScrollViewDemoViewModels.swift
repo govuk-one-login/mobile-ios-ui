@@ -3,8 +3,7 @@ import UIKit
 
 extension ViewController {
     var gdsCollectionViewScreenViewModel: GDSDemoScreenViewModel {
-        let items = (1...30).map { "Item \($0)" }
-        return GDSDemoScreenViewModel(
+        GDSDemoScreenViewModel(
             screenStyle: .top,
             body: [
                 GDSTextViewModel(
@@ -16,8 +15,7 @@ extension ViewController {
                     title: "Browse the list below and select the item that applies to you.",
                     titleFont: DesignSystem.Font.Base.body,
                     alignment: .left
-                ),
-                DemoCollectionViewContentViewModel(items: items)
+                )
             ],
             movableFooter: [],
             footer: [

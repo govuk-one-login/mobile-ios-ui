@@ -10,7 +10,7 @@ public struct GDSScreenStyle {
         verticalAlignment: VerticalScreenAlignment,
         horizontalAlignment: UIStackView.Alignment,
         defaultVerticalPadding: VerticalPadding = .vertical(8),
-        defaultHorizontalPadding: HorizontalPadding = .horizontal(16),
+        defaultHorizontalPadding: HorizontalPadding = .horizontal(16)
     ) {
         self.verticalAlignment = verticalAlignment
         self.horizontalAlignment = horizontalAlignment
@@ -18,7 +18,15 @@ public struct GDSScreenStyle {
         self.defaultHorizontalPadding = defaultHorizontalPadding
     }
     
-    @available(*, deprecated, message: "Do not use")
+    @available(
+        *,
+        deprecated,
+        message: """
+        `usesScrollView` is ignored: GDSScreen always scrolls, so content stays reachable \
+        at large text sizes. Remove the argument. For a screen whose content is a list, \
+        use GDSCollectionScreen.
+        """
+    )
     public init(
         verticalAlignment: VerticalScreenAlignment,
         horizontalAlignment: UIStackView.Alignment,
@@ -57,7 +65,14 @@ extension GDSScreenStyle {
     
     public static var error: Self { .centred }
     
-    @available(*, deprecated, message: "Do not use")
+    @available(
+        *,
+        deprecated,
+        message: """
+        GDSScreen always scrolls, so this now behaves like `.top`. \
+        For a screen whose content is a list, use GDSCollectionScreen.
+        """
+    )
     public static var noScrollView: Self {
         GDSScreenStyle(
             verticalAlignment: .top,

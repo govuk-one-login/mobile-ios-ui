@@ -1,69 +1,56 @@
 import DesignSystem
 import UIKit
 
-/// A demo ContentViewModel that embeds a collection view as body content.
-///
-/// Uses `GDSCollectionView`: GDSScreen owns the scrolling, and the collection view
-/// sizes itself to its content, so it scrolls with the rest of the screen and the
-/// movable footer can still move into the scroll view at large text sizes.
-struct DemoCollectionViewContentViewModel: ContentViewModel {
-    typealias ViewType = DemoCollectionContentView
+/// A demo `GDSCollectionScreen`: the screen's `body` appears above the list and its
+/// `footer` is pinned below. The list is an ordinary collection view with its own
+/// data source, layout and cells.
+final class DemoCollectionScreen: GDSCollectionScreen {
+    /// Retained here, as the collection view holds its data source weakly.
+    private let dataSource: DemoCollectionDataSource
     
-    let verticalPadding: VerticalPadding? = .vertical(0)
-    let horizontalPadding: HorizontalPadding? = .horizontal(0)
-    let accessibilityIdentifier: String? = "demo-collection-view"
-    let accessibilityTraits: UIAccessibilityTraits? = nil
-    let items: [String]
+    init(viewModel: GDSScreenViewModel, items: [String]) {
+        dataSource = DemoCollectionDataSource(items: items)
+        super.init(viewModel: viewModel, collectionViewLayout: Self.makeLayout())
+        
+        collectionView.register(DemoCell.self, forCellWithReuseIdentifier: DemoCell.reuseIdentifier)
+        collectionView.dataSource = dataSource
+    }
+    
+    /// One full-width item per row. Widths are relative to the collection view and
+    /// heights are estimated, so each cell sizes itself to its text: it grows with
+    /// Dynamic Type and follows the width when the device rotates.
+    private static func makeLayout() -> UICollectionViewLayout {
+        let size = NSCollectionLayoutSize(
+            widthDimension: .fractionalWidth(1),
+            heightDimension: .estimated(60)
+        )
+        let item = NSCollectionLayoutItem(layoutSize: size)
+        let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [item])
+        
+        let section = NSCollectionLayoutSection(group: group)
+        section.interGroupSpacing = 8
+        section.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
+        
+        return UICollectionViewCompositionalLayout(section: section)
+    }
 }
 
-/// A demo-only ContentView that wraps a GDSCollectionView
-final class DemoCollectionContentView: UIView, ContentView {
-    typealias Content = DemoCollectionViewContentViewModel
-    
-    private let collectionView: GDSCollectionView
+private final class DemoCollectionDataSource: NSObject, UICollectionViewDataSource {
     private let items: [String]
     
-    required init(viewModel: DemoCollectionViewContentViewModel) {
-        self.items = viewModel.items
-        
-        // No `estimatedItemSize`: the cells are a fixed height from
-        // `sizeForItemAt`, which keeps `contentSize` (and so the view's height)
-        // deterministic. Mixing self-sizing with a delegate size can loop.
-        let layout = UICollectionViewFlowLayout()
-        layout.minimumLineSpacing = 8
-        layout.sectionInset = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
-        
-        self.collectionView = GDSCollectionView(collectionViewLayout: layout)
-        super.init(frame: .zero)
-        
-        collectionView.register(DemoCell.self, forCellWithReuseIdentifier: "DemoCell")
-        collectionView.dataSource = self
-        collectionView.delegate = self
-        collectionView.backgroundColor = .systemBackground
-        
-        addSubview(collectionView)
-        collectionView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            collectionView.topAnchor.constraint(equalTo: topAnchor),
-            collectionView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            collectionView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            collectionView.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
+    init(items: [String]) {
+        self.items = items
     }
     
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-}
-
-extension DemoCollectionContentView: UICollectionViewDataSource {
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
         items.count
     }
     
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        guard let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "DemoCell", for: indexPath) as? DemoCell else {
+        guard let cell = collectionView.dequeueReusableCell(
+            withReuseIdentifier: DemoCell.reuseIdentifier,
+            for: indexPath
+        ) as? DemoCell else {
             return UICollectionViewCell()
         }
         cell.configure(with: items[indexPath.item])
@@ -71,19 +58,11 @@ extension DemoCollectionContentView: UICollectionViewDataSource {
     }
 }
 
-extension DemoCollectionContentView: UICollectionViewDelegateFlowLayout {
-    func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
-        let insets = (collectionViewLayout as? UICollectionViewFlowLayout)?.sectionInset ?? .zero
-        // Clamped: the collection view has zero width on the first layout pass.
-        let width = max(0, collectionView.bounds.width - insets.left - insets.right)
-        // TEMP DIAGNOSTIC: remove once the rotation width issue is understood.
-        print("Demo sizeForItemAt \(indexPath.item): collection view width \(collectionView.bounds.width), item width \(width)")
-        return CGSize(width: width, height: 60)
-    }
-}
-
-/// Simple demo cell with a label
+/// Simple demo cell with a label that scales with Dynamic Type and wraps, so the
+/// cell's height follows the text size.
 private final class DemoCell: UICollectionViewCell {
+    static let reuseIdentifier = "DemoCell"
+    
     private let label = UILabel()
     
     override init(frame: CGRect) {
@@ -92,11 +71,22 @@ private final class DemoCell: UICollectionViewCell {
         contentView.layer.cornerRadius = 10
         
         label.font = .preferredFont(forTextStyle: .body)
+        // Update the font when the user changes the text size.
+        label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
         label.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(label)
+        
+        // Below required so the estimated height used before the cell is measured
+        // doesn't produce unsatisfiable-constraint warnings.
+        let bottom = label.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -16)
+        bottom.priority = .required - 1
+        
         NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 16),
             label.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
-            label.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
+            label.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
+            bottom
         ])
     }
     

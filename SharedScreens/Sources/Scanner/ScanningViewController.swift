@@ -152,7 +152,11 @@ public final class ScanningViewController<CaptureSession: SharedScreens.CaptureS
 
     public override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
-        UIAccessibility.post(notification: .screenChanged, argument: initialVoiceOverView)
+        Task { @MainActor in
+            if let focusView = try? initialVoiceOverView {
+                UIAccessibility.post(notification: .screenChanged, argument: focusView)
+            }
+        }
     }
     
     public override func viewDidAppear(_ animated: Bool) {
