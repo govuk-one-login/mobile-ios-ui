@@ -258,7 +258,6 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
             distribution: .equalSpacing
         )
         result.isLayoutMarginsRelativeArrangement = true
-        result.directionalLayoutMargins.top = viewModel.screenStyle.defaultVerticalPadding.topPadding
         result.directionalLayoutMargins.bottom = viewModel.screenStyle.defaultVerticalPadding.bottomPadding
         result.accessibilityIdentifier = "gds-screen-inner-stack-view"
         return result
