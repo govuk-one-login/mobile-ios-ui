@@ -18,7 +18,11 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     /// ``GDSScreenContent``.
     private(set) lazy var content: GDSScreenContent = {
         if let collectionViewModel {
-            return CollectionScreenContent(viewModel: collectionViewModel, bodyStackView: makeBodyStackView())
+            return CollectionScreenContent(
+                viewModel: collectionViewModel,
+                bodyStackView: makeBodyStackView(),
+                topPaddingWithoutBody: viewModel.screenStyle.defaultVerticalPadding.topPadding
+            )
         }
         return ScrollingScreenContent(bodyStackView: makeBodyStackView(), screenStyle: viewModel.screenStyle)
     }()

@@ -106,13 +106,17 @@ struct GDSCollectionScreenTests: GDSScreenFooterTesting {
         #expect(collectionView.contentOffset.y == -collectionView.adjustedContentInset.top)
     }
     
-    @Test("With no body, nothing is added above the sections")
+    @Test("With no body, the space above the sections is the screen style's top padding")
     func noBody() throws {
         let sut = makeScreen(body: []).screen
         layout(sut, at: CGSize(width: 390, height: 800))
+        let collectionView = try #require(sut.collectionContent?.collectionView)
         
         #expect(try #require(sut.collectionContent?.bodyStackView).isHidden)
-        #expect(try #require(sut.collectionContent?.collectionView).contentInset.top == 0)
+        #expect(collectionView.contentInset.top == GDSScreenStyle.top.defaultVerticalPadding.topPadding)
+        #expect(collectionView.contentInset.top > 0)
+        // Scrolled to the very top, so the space above the first section is visible.
+        #expect(collectionView.contentOffset.y == -collectionView.adjustedContentInset.top)
     }
     
     @Test("VoiceOver starts at the first body item, or the list when there is no body")

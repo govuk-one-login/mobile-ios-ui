@@ -20,6 +20,10 @@ import UIKit
 ///
 /// `screenStyle.verticalAlignment` does not apply: content is always top-aligned.
 ///
+/// `screenStyle.defaultVerticalPadding` sets the space around the `body`. With no
+/// `body`, its top padding is the space above your first section, so you don't need to
+/// add it to your sections yourself.
+///
 /// The screen manages the collection view's top and bottom `contentInset` (to make room
 /// for the body and the scrolling footer). Don't set those yourself.
 @MainActor

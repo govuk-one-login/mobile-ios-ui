@@ -33,6 +33,10 @@ final class CollectionScreenContent: GDSScreenContent {
     private let layoutReportingCollectionView: LayoutReportingCollectionView
     private let hasBody: Bool
     
+    /// The space above the first section when there is no body: the screen style's
+    /// top padding.
+    private let topPaddingWithoutBody: CGFloat
+    
     /// Asked for the collection view's layout, and given the collection view once it's
     /// in place. Held strongly, as the screen holds its view model.
     private let collectionViewModel: GDSCollectionScreenViewModel
@@ -47,10 +51,12 @@ final class CollectionScreenContent: GDSScreenContent {
     
     init(
         viewModel: GDSCollectionScreenViewModel,
-        bodyStackView: UIStackView
+        bodyStackView: UIStackView,
+        topPaddingWithoutBody: CGFloat
     ) {
         let layout = viewModel.makeCollectionViewLayout()
         collectionViewModel = viewModel
+        self.topPaddingWithoutBody = topPaddingWithoutBody
         
         layoutReportingCollectionView = LayoutReportingCollectionView(frame: .zero, collectionViewLayout: layout)
         
@@ -138,7 +144,10 @@ final class CollectionScreenContent: GDSScreenContent {
         scrollingFooterStackView.isHidden = footerHeight == 0
         
         var insets = collectionView.contentInset
-        insets.top = headerHeight /* + DesignSystem.Spacing.default*/
+        // With a body, the body stack view's own margins give the space above it. With
+        // no body there's nothing to carry those margins, so the space above the first
+        // section comes from the inset instead.
+        insets.top = hasBody ? headerHeight : topPaddingWithoutBody
         insets.bottom = footerHeight
         guard insets != collectionView.contentInset || !hasAppliedInsets else { return }
         
