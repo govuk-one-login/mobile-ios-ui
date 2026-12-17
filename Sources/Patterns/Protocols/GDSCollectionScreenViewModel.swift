@@ -29,7 +29,7 @@ public protocol GDSCollectionScreenViewModel {
     func makeCollectionViewLayout() -> UICollectionViewLayout
     
     /// Called once the screen's view has loaded and its collection view is in place:
-    /// register cells and set `dataSource` and `delegate` here. The same collection view
-    /// is available afterwards as ``GDSScreen/collectionView``.
+    /// register cells and set `dataSource` and `delegate` here. If you need the
+    /// collection view later (for example to reload it), keep a weak reference to it.
     func collectionViewDidLoad(_ collectionView: UICollectionView)
 }

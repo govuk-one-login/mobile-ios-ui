@@ -22,8 +22,8 @@ struct GDSScreenTests {
         let sut = GDSScreen(viewModel: viewModel)
         
         #expect(sut.containerStackView.arrangedSubviews.count == 2)
-        #expect(sut.scrollViewOuterStackView.arrangedSubviews.count == 2)
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.isEmpty)
+        #expect(sut.scrollingContent?.outerStackView.arrangedSubviews.count == 2)
+        #expect(sut.content.bodyStackView.arrangedSubviews.isEmpty)
         #expect(sut.bottomStackView.arrangedSubviews.isEmpty)
     }
     
@@ -37,7 +37,7 @@ struct GDSScreenTests {
         )
         let sut = GDSScreen(viewModel: viewModel)
         
-        #expect(sut.scrollViewOuterStackView.arrangedSubviews.count == 3)
+        #expect(sut.scrollingContent?.outerStackView.arrangedSubviews.count == 3)
     }
     
     @Test("Ensure that when the content item's padding is not set, default padding is applied")
@@ -54,7 +54,7 @@ struct GDSScreenTests {
         )
         let sut = GDSScreen(viewModel: viewModel)
         
-        let bodyItemStack = try #require(sut.scrollViewInnerStackView.arrangedSubviews.first as? UIStackView)
+        let bodyItemStack = try #require(sut.content.bodyStackView.arrangedSubviews.first as? UIStackView)
         #expect(
             bodyItemStack.directionalLayoutMargins == NSDirectionalEdgeInsets(
                 top: 8,
@@ -79,8 +79,8 @@ struct GDSScreenTests {
         )
         let sut = GDSScreen(viewModel: viewModel)
         
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 1)
-        let bodyItemStack = try #require(sut.scrollViewInnerStackView.arrangedSubviews.first as? UIStackView)
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 1)
+        let bodyItemStack = try #require(sut.content.bodyStackView.arrangedSubviews.first as? UIStackView)
         let bodyTextItem = try #require(bodyItemStack.arrangedSubviews.first as? GDSTextView)
         #expect(bodyTextItem.text == "test body text")
         
@@ -108,17 +108,17 @@ struct GDSScreenTests {
         )
         let sut = GDSScreen(viewModel: viewModel)
         
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 1)
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 1)
         #expect(sut.bottomStackView.arrangedSubviews.count == 2)
         
         sut.movableFooterToScrollView()
         
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 2)
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 2)
         #expect(sut.bottomStackView.arrangedSubviews.count == 1)
         
         sut.movableFooterToBottomStackView()
         
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 1)
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 1)
         #expect(sut.bottomStackView.arrangedSubviews.count == 2)
     }
     
@@ -159,7 +159,7 @@ struct GDSScreenTests {
         )
         let sut = GDSScreen(viewModel: viewModel)
 
-        let wrapper = try #require(sut.scrollViewInnerStackView.arrangedSubviews.first as? UIStackView)
+        let wrapper = try #require(sut.content.bodyStackView.arrangedSubviews.first as? UIStackView)
         let button = try #require(wrapper.arrangedSubviews.first as? GDSButton)
         #expect(button.titleLabel?.text == "Share")
         // The wrapper must not pin both horizontal edges (which would stretch the
@@ -181,7 +181,7 @@ struct GDSScreenTests {
         )
         let sut = GDSScreen(viewModel: viewModel)
 
-        let wrapper = try #require(sut.scrollViewInnerStackView.arrangedSubviews.first as? UIStackView)
+        let wrapper = try #require(sut.content.bodyStackView.arrangedSubviews.first as? UIStackView)
         #expect(wrapper.alignment == .fill)
     }
 
@@ -203,7 +203,7 @@ struct GDSScreenTests {
         )
         let sut = GDSScreen(viewModel: viewModel)
 
-        let wrapper = try #require(sut.scrollViewInnerStackView.arrangedSubviews.first as? UIStackView)
+        let wrapper = try #require(sut.content.bodyStackView.arrangedSubviews.first as? UIStackView)
         #expect(
             wrapper.directionalLayoutMargins == NSDirectionalEdgeInsets(
                 top: 8,

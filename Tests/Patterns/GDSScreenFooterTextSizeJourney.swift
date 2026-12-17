@@ -94,7 +94,7 @@ final class TextSizeJourney: GDSScreenFooterTesting {
     func expectBackAtStart(_ start: FooterSnapshot?, last: FooterSnapshot?) {
         #expect(sut.isMovableFooterInScrollView == false)
         #expect(sut.bottomStackView.arrangedSubviews.count == 4) // 3 movable + 1 fixed
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 1) // body only
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 1) // body only
         guard let start else { return }
         expectFramesMatch(start.movableFrames, sut.movableFooterViews.map(\.frame), "back at the starting size")
         #expect(abs(start.bottomStackHeight - sut.bottomStackView.frame.height) < 0.5)

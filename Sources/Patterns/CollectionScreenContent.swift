@@ -1,58 +1,5 @@
 import UIKit
 
-@MainActor
-protocol GDSScreenContent {
-    var scrollingContentView: UIView { get }
-    var firstScrollingContentView: UIView? { get }
-    
-    func configureScrollingContent(screen: GDSScreen)
-    func addMovableFooterToScrollingContent(_ views: [UIView], screen: GDSScreen)
-    func removeMovableFooterFromScrollingContent(_ views: [UIView], screen: GDSScreen)
-}
-
-@MainActor
-final class ScrollingScreenContent: GDSScreenContent {
-    let scrollview: UIScrollView
-    
-    /// The view that fills the space above the pinned footer and does the scrolling.
-    var scrollingContentView: UIView {
-        scrollView
-    }
-    
-    /// The first view in the scrolling area, which receives VoiceOver focus when
-    /// the screen appears.
-    var firstScrollingContentView: UIView? {
-        scrollViewInnerStackView.arrangedSubviews.first
-    }
-    
-    
-    init(scrollview: UIScrollView) {
-        self.scrollview = scrollview
-    }
-    
-    /// Sets up the scrolling area once it is in the view hierarchy.
-    func configureScrollingContent(screen: GDSScreen) {
-        screen.addRelativeViewConstraints()
-    }
-    
-    /// Places the movable footer at the end of the scrolling area: after the body, or
-    /// below a collection view's sections.
-    func addMovableFooterToScrollingContent(_ views: [UIView], screen: GDSScreen) {
-        for view in views {
-            screen.scrollViewInnerStackView.addArrangedSubview(view)
-        }
-    }
-    
-    /// Removes the movable footer from the scrolling area so it can return to the
-    /// pinned footer.
-    func removeMovableFooterFromScrollingContent(_ views: [UIView], screen: GDSScreen) {
-        for view in views {
-            scrollViewInnerStackView.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
-    }
-}
-
 /// The scrolling area of a ``GDSScreen`` whose view model is a
 /// ``GDSCollectionScreenViewModel``: a collection view, with the screen's `body` laid
 /// out above its sections and the movable footer (while it's in the scrolling area)
@@ -63,10 +10,6 @@ final class ScrollingScreenContent: GDSScreenContent {
 /// never sections, so the consumer's index paths are untouched.
 @MainActor
 final class CollectionScreenContent: GDSScreenContent {
-    let scrollingContentView: UIView
-    
-    let firstScrollingContentView: UIView?
-    
     /// The `body` content, laid out above the collection view's sections.
     let bodyStackView: UIStackView
     
@@ -78,42 +21,43 @@ final class CollectionScreenContent: GDSScreenContent {
         layoutReportingCollectionView
     }
     
-    /// The first view in the scrolling area: the first body item, or the list itself
-    /// when there is no body.
-    var firstView: UIView? {
+    var scrollingContentView: UIView {
+        layoutReportingCollectionView
+    }
+    
+    /// The first body item, or the list itself when there is no body.
+    var firstScrollingContentView: UIView? {
         hasBody ? bodyStackView.arrangedSubviews.first : layoutReportingCollectionView
     }
     
     private let layoutReportingCollectionView: LayoutReportingCollectionView
     private let hasBody: Bool
     
+    /// Asked for the collection view's layout, and given the collection view once it's
+    /// in place. Held strongly, as the screen holds its view model.
+    private let collectionViewModel: GDSCollectionScreenViewModel
+    
+    /// The screen's view, laid out again when the movable footer moves in or out so
+    /// the header and scrolling footer are re-placed.
+    private weak var screenView: UIView?
+    
     /// Whether the initial content insets have been applied, after which the content
     /// offset is only adjusted if the list is scrolled to the top.
     private var hasAppliedInsets = false
     
-    let collectionViewDidLoad: (UICollectionView) -> Void
-    
     init(
-        viewModel: GDSCollectionScreenViewModel & GDSScreenViewModel,
-        bodyViews: [UIView]
+        viewModel: GDSCollectionScreenViewModel,
+        bodyStackView: UIStackView
     ) {
         let layout = viewModel.makeCollectionViewLayout()
-        collectionViewDidLoad = viewModel.collectionViewDidLoad
+        collectionViewModel = viewModel
         
         layoutReportingCollectionView = LayoutReportingCollectionView(frame: .zero, collectionViewLayout: layout)
-        hasBody = !bodyViews.isEmpty
         
-        
-        bodyStackView = UIStackView(
-            views: bodyViews,
-            spacing: .zero,
-            alignment: viewModel.screenStyle.horizontalAlignment,
-            distribution: .equalSpacing
-        )
-        bodyStackView.isLayoutMarginsRelativeArrangement = true
-        bodyStackView.directionalLayoutMargins.bottom = viewModel.screenStyle.defaultVerticalPadding.bottomPadding
-        bodyStackView.directionalLayoutMargins.top = viewModel.screenStyle.defaultVerticalPadding.topPadding
-        bodyStackView.accessibilityIdentifier = "gds-screen-collection-header-stack-view"
+        // Only the body ever goes in this stack view (the movable footer goes in
+        // `scrollingFooterStackView`), so whether there is a body never changes.
+        self.bodyStackView = bodyStackView
+        hasBody = !bodyStackView.arrangedSubviews.isEmpty
         
         scrollingFooterStackView = UIStackView(
             views: [],
@@ -124,23 +68,10 @@ final class CollectionScreenContent: GDSScreenContent {
         scrollingFooterStackView.accessibilityIdentifier = "gds-screen-collection-scrolling-footer-stack-view"
     }
     
-    func configureScrollingContent(screen: GDSScreen) {
-        install(in: screen)
-        collectionViewDidLoad(collectionView)
-    }
-    
-    func addMovableFooterToScrollingContent(_ views: [UIView], screen: GDSScreen) {
-        addMovableFooter(views)
-        screen.view.setNeedsLayout()
-    }
-    
-    func removeMovableFooterFromScrollingContent(_ views: [UIView], screen: GDSScreen) {
-        removeMovableFooter(views)
-        screen.view.setNeedsLayout()
-    }
-    
-    /// Sets up the collection view once it is in the screen's view hierarchy.
-    private func install(in screen: UIViewController) {
+    /// Sets up the collection view once it is in the screen's view hierarchy, then
+    /// hands it to the view model.
+    func configure(in screen: UIViewController) {
+        screenView = screen.view
         layoutReportingCollectionView.backgroundColor = .clear
         layoutReportingCollectionView.accessibilityIdentifier = "gds-screen-collection-view"
         
@@ -159,19 +90,28 @@ final class CollectionScreenContent: GDSScreenContent {
         
         // Large titles track this scroll view.
         screen.setContentScrollView(layoutReportingCollectionView, for: .top)
+        
+        collectionViewModel.collectionViewDidLoad(collectionView)
     }
     
-    private func addMovableFooter(_ views: [UIView]) {
+    func layoutScrollingContent() {
+        layoutHeaderAndScrollingFooter()
+    }
+    
+    /// Places the movable footer below the collection view's sections.
+    func addMovableFooter(_ views: [UIView]) {
         for view in views {
             scrollingFooterStackView.addArrangedSubview(view)
         }
+        screenView?.setNeedsLayout()
     }
     
-    private func removeMovableFooter(_ views: [UIView]) {
+    func removeMovableFooter(_ views: [UIView]) {
         for view in views {
             scrollingFooterStackView.removeArrangedSubview(view)
             view.removeFromSuperview()
         }
+        screenView?.setNeedsLayout()
     }
     
     /// Sizes the header and scrolling footer for the collection view's width, places

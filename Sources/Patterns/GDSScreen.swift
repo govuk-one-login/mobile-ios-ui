@@ -5,24 +5,27 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
 
     public var initialVoiceOverView: UIView {
         get throws {
-            guard let firstView = firstScrollingContentView else {
+            guard let firstView = content.firstScrollingContentView else {
                 throw VoiceOverFocusError.notAvailable
             }
             return firstView
         }
     }
     
-    /// The collection view and the body and footer laid out around it, when the view
-    /// model is a ``GDSCollectionScreenViewModel``.
-    private(set) lazy var collectionContent: CollectionScreenContent? = {
-        guard let collectionViewModel = viewModel as? GDSCollectionScreenViewModel & GDSScreenViewModel else {
-            return nil
+    /// The scrolling area above the pinned footer: a scroll view, or a collection view
+    /// when the view model is a ``GDSCollectionScreenViewModel``. Which one is decided
+    /// in ``init(viewModel:)``; the rest of the screen works with it only through
+    /// ``GDSScreenContent``.
+    private(set) lazy var content: GDSScreenContent = {
+        if let collectionViewModel {
+            return CollectionScreenContent(viewModel: collectionViewModel, bodyStackView: makeBodyStackView())
         }
-        return CollectionScreenContent(
-            viewModel: collectionViewModel,
-            bodyViews: collectionViewModel.body.map { configureAsStackView($0) }
-        )
+        return ScrollingScreenContent(bodyStackView: makeBodyStackView(), screenStyle: viewModel.screenStyle)
     }()
+    
+    /// The view model as a ``GDSCollectionScreenViewModel``, if it is one. Set once, in
+    /// ``init(viewModel:)``, and only used to create ``content``.
+    private let collectionViewModel: GDSCollectionScreenViewModel?
     
     /// Directs keyboard / Full Keyboard Access focus as it enters this screen when
     /// the view model conforms to ``KeyboardFocus`` and names a view that exists in
@@ -39,51 +42,13 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     private(set) lazy var containerStackView: UIStackView = {
         let result = UIStackView(
             views: [
-                scrollingContentView,
+                content.scrollingContentView,
                 bottomStackView
             ],
             spacing: .zero,
             distribution: .fill
         )
         result.accessibilityIdentifier = "gds-screen-container-stack-view"
-        return result
-    }()
-    
-    private(set) lazy var scrollView: UIScrollView = {
-        let result = UIScrollView()
-        result.addSubview(scrollViewOuterStackView)
-        scrollViewOuterStackView.bindToSuperviewEdges()
-        result.accessibilityIdentifier = "gds-screen-scrollview"
-        return result
-    }()
-    
-    private(set) lazy var scrollViewOuterStackView: UIStackView = {
-        var subviews = [
-            scrollViewInnerStackView,
-            UIView()
-        ]
-        if viewModel.screenStyle.verticalAlignment == .center {
-            subviews.insert(UIView(), at: .zero)
-        }
-        let result = UIStackView(
-            views: subviews,
-            spacing: .zero,
-            distribution: .equalSpacing
-        )
-        result.accessibilityIdentifier = "gds-screen-outer-stack-view"
-        return result
-    }()
-    
-    public private(set) lazy var scrollViewInnerStackView: UIStackView = {
-        let result = UIStackView(
-            views: viewModel.body.map { configureAsStackView($0) },
-            spacing: .zero,
-            alignment: viewModel.screenStyle.horizontalAlignment,
-            distribution: .equalSpacing
-        )
-        result.isLayoutMarginsRelativeArrangement = true
-        result.directionalLayoutMargins.bottom = DesignSystem.Spacing.small
-        result.accessibilityIdentifier = "gds-screen-inner-stack-view"
         return result
     }()
     
@@ -112,6 +77,8 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         viewModel: GDSScreenViewModel
     ) {
         self.viewModel = viewModel
+        // The only place the screen checks what kind of view model it has.
+        self.collectionViewModel = viewModel as? GDSCollectionScreenViewModel
         super.init(
             viewModel: viewModel as? BaseViewModel,
             bundle: Bundle.module
@@ -126,9 +93,9 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     open override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // Decides whether the movable footer belongs in the scrolling area, before
-        // the collection view's header and footer are placed.
+        // the scrolling area lays out what it positions itself.
         checkBottomStackHeight()
-        collectionContent?.layoutHeaderAndScrollingFooter()
+        content.layoutScrollingContent()
     }
     
     open override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -148,18 +115,7 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         view.addSubview(containerStackView)
         containerStackView.bindToSuperviewSafeArea(ignoringEdges: viewModel.safeAreaEdgesToIgnore)
         view.backgroundColor = viewModel.backgroundColor
-        configureScrollingContent()
-    }
-    
-    func addRelativeViewConstraints() {
-        NSLayoutConstraint.activate([
-            scrollViewOuterStackView.heightAnchor.constraint(
-                greaterThanOrEqualTo: scrollView.heightAnchor
-            ),
-            scrollViewOuterStackView.widthAnchor.constraint(
-                equalTo: scrollView.widthAnchor
-            )
-        ])
+        content.configure(in: self)
     }
     
     /// The intrinsic height the movable footer will occupy at the given width
@@ -255,8 +211,8 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
             view.removeFromSuperview()
         }
         
-        // add to scroll view
-        addMovableFooterToScrollingContent(movableFooterViews)
+        // add to the scrolling area
+        content.addMovableFooter(movableFooterViews)
         
         // Collapse bottom stack if it's empty, so it stops occupying height under the
         // container. Leaving it visible-but-empty makes the "should the footer
@@ -268,8 +224,8 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     }
     
     func movableFooterToBottomStackView() {
-        // remove from scroll view
-        removeMovableFooterFromScrollingContent(movableFooterViews)
+        // remove from the scrolling area
+        content.removeMovableFooter(movableFooterViews)
         
         // add to stack
         for view in movableFooterViews.reversed() {
@@ -285,6 +241,23 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         // synchronously from viewDidLayoutSubviews. UIKit will render on the
         // next pass.
         isMovableFooterInScrollView = false
+    }
+    
+    /// The stack view holding the screen's `body`, whichever kind of scrolling area
+    /// the screen has. Its vertical margins come from the view model's
+    /// `screenStyle.defaultVerticalPadding`.
+    private func makeBodyStackView() -> UIStackView {
+        let result = UIStackView(
+            views: viewModel.body.map { configureAsStackView($0) },
+            spacing: .zero,
+            alignment: viewModel.screenStyle.horizontalAlignment,
+            distribution: .equalSpacing
+        )
+        result.isLayoutMarginsRelativeArrangement = true
+        result.directionalLayoutMargins.top = viewModel.screenStyle.defaultVerticalPadding.topPadding
+        result.directionalLayoutMargins.bottom = viewModel.screenStyle.defaultVerticalPadding.bottomPadding
+        result.accessibilityIdentifier = "gds-screen-inner-stack-view"
+        return result
     }
     
     func configureAsStackView(_ view: any ContentViewModel) -> UIStackView {
@@ -317,66 +290,14 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     }
 }
 
-// MARK: - Scrolling area
+// MARK: - Deprecated
 
-// A scroll view holding the body, or a collection view when the view model is a
-// `GDSCollectionScreenViewModel`. The footer handling around it is the same either way.
 extension GDSScreen {
-    /// The screen's list, when its view model is a ``GDSCollectionScreenViewModel``;
-    /// `nil` otherwise. Set up in ``GDSCollectionScreenViewModel/collectionViewDidLoad(_:)``.
-    public var collectionView: UICollectionView? {
-        collectionContent?.collectionView
-    }
-    
-    /// The view that fills the space above the pinned footer and does the scrolling.
-    var scrollingContentView: UIView {
-        collectionContent?.collectionView ?? scrollView
-    }
-    
-    /// The first view in the scrolling area, which receives VoiceOver focus when
-    /// the screen appears.
-    var firstScrollingContentView: UIView? {
-        if let collectionContent {
-            return collectionContent.firstView
-        }
-        return scrollViewInnerStackView.arrangedSubviews.first
-    }
-    
-    /// Sets up the scrolling area once it is in the view hierarchy.
-    func configureScrollingContent() {
-        guard let collectionContent,
-              let collectionViewModel = viewModel as? GDSCollectionScreenViewModel else {
-            addRelativeViewConstraints()
-            return
-        }
-        collectionContent.install(in: self)
-        collectionViewModel.collectionViewDidLoad(collectionContent.collectionView)
-    }
-    
-    /// Places the movable footer at the end of the scrolling area: after the body, or
-    /// below a collection view's sections.
-    func addMovableFooterToScrollingContent(_ views: [UIView]) {
-        if let collectionContent {
-            collectionContent.addMovableFooter(views)
-            view.setNeedsLayout()
-            return
-        }
-        for view in views {
-            scrollViewInnerStackView.addArrangedSubview(view)
-        }
-    }
-    
-    /// Removes the movable footer from the scrolling area so it can return to the
-    /// pinned footer.
-    func removeMovableFooterFromScrollingContent(_ views: [UIView]) {
-        if let collectionContent {
-            collectionContent.removeMovableFooter(views)
-            view.setNeedsLayout()
-            return
-        }
-        for view in views {
-            scrollViewInnerStackView.removeArrangedSubview(view)
-            view.removeFromSuperview()
-        }
+    /// The stack view holding the screen's `body`. On a scroll view screen the movable
+    /// footer is also added to it while it's in the scrolling area; on a collection
+    /// screen the movable footer goes below the sections instead.
+    @available(*, deprecated, message: "The scrolling area is managed by GDSScreen. Provide content through the view model's body instead.")
+    public var scrollViewInnerStackView: UIStackView {
+        content.bodyStackView
     }
 }
