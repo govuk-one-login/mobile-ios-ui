@@ -151,7 +151,7 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
         configureScrollingContent()
     }
     
-    private func addRelativeViewConstraints() {
+    func addRelativeViewConstraints() {
         NSLayoutConstraint.activate([
             scrollViewOuterStackView.heightAnchor.constraint(
                 greaterThanOrEqualTo: scrollView.heightAnchor
