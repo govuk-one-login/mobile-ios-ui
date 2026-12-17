@@ -94,7 +94,7 @@ struct GDSCollectionScreenTests: GDSScreenFooterTesting {
         let sut = makeScreen(body: [GDSTextViewModel(title: "Body text")]).screen
         layout(sut, at: CGSize(width: 390, height: 800))
         let collectionView = try #require(sut.collectionView)
-        let header = try #require(sut.collectionContent?.headerStackView)
+        let header = try #require(sut.collectionContent?.bodyStackView)
         
         #expect(header.superview === collectionView)
         #expect(!header.isHidden)
@@ -111,7 +111,7 @@ struct GDSCollectionScreenTests: GDSScreenFooterTesting {
         let sut = makeScreen(body: []).screen
         layout(sut, at: CGSize(width: 390, height: 800))
         
-        #expect(try #require(sut.collectionContent?.headerStackView).isHidden)
+        #expect(try #require(sut.collectionContent?.bodyStackView).isHidden)
         #expect(try #require(sut.collectionView).contentInset.top == 16)
     }
     
@@ -119,7 +119,7 @@ struct GDSCollectionScreenTests: GDSScreenFooterTesting {
     func initialVoiceOverView() throws {
         let withBody = makeScreen(body: [GDSTextViewModel(title: "Body text")]).screen
         withBody.loadViewIfNeeded()
-        let firstBodyItem = try #require(withBody.collectionContent?.headerStackView.arrangedSubviews.first)
+        let firstBodyItem = try #require(withBody.collectionContent?.bodyStackView.arrangedSubviews.first)
         #expect(try withBody.initialVoiceOverView === firstBodyItem)
         
         let withoutBody = makeScreen(body: []).screen
@@ -141,7 +141,7 @@ struct GDSCollectionScreenTests: GDSScreenFooterTesting {
         let landscapeCell = try #require(collectionView.cellForItem(at: IndexPath(item: 0, section: 0)))
         #expect(collectionView.bounds.width == 800)
         #expect(landscapeCell.frame.width == collectionView.bounds.width)
-        #expect(sut.collectionContent?.headerStackView.frame.width == 800)
+        #expect(sut.collectionContent?.bodyStackView.frame.width == 800)
     }
     
     // MARK: - Movable footer

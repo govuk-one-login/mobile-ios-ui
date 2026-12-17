@@ -11,7 +11,7 @@ import UIKit
 @MainActor
 final class CollectionScreenContent {
     /// The `body` content, laid out above the collection view's sections.
-    let headerStackView: UIStackView
+    let bodyStackView: UIStackView
     
     /// The movable footer while it's in the scrolling area, laid out below the
     /// collection view's sections. Empty otherwise.
@@ -24,7 +24,7 @@ final class CollectionScreenContent {
     /// The first view in the scrolling area: the first body item, or the list itself
     /// when there is no body.
     var firstView: UIView? {
-        hasBody ? headerStackView.arrangedSubviews.first : layoutReportingCollectionView
+        hasBody ? bodyStackView.arrangedSubviews.first : layoutReportingCollectionView
     }
     
     private let layoutReportingCollectionView: LayoutReportingCollectionView
@@ -35,22 +35,25 @@ final class CollectionScreenContent {
     private var hasAppliedInsets = false
     
     init(
-        layout: UICollectionViewLayout,
-        bodyViews: [UIView],
-        horizontalAlignment: UIStackView.Alignment
+        viewModel: GDSCollectionScreenViewModel & GDSScreenViewModel,
+        bodyViews: [UIView]
     ) {
+        let layout = viewModel.makeCollectionViewLayout()
+        
         layoutReportingCollectionView = LayoutReportingCollectionView(frame: .zero, collectionViewLayout: layout)
         hasBody = !bodyViews.isEmpty
         
-        headerStackView = UIStackView(
+        
+        bodyStackView = UIStackView(
             views: bodyViews,
             spacing: .zero,
-            alignment: horizontalAlignment,
+            alignment: viewModel.screenStyle.horizontalAlignment,
             distribution: .equalSpacing
         )
-        headerStackView.isLayoutMarginsRelativeArrangement = true
-        headerStackView.directionalLayoutMargins.bottom = DesignSystem.Spacing.small
-        headerStackView.accessibilityIdentifier = "gds-screen-collection-header-stack-view"
+        bodyStackView.isLayoutMarginsRelativeArrangement = true
+        bodyStackView.directionalLayoutMargins.bottom = viewModel.screenStyle.defaultVerticalPadding.bottomPadding
+        bodyStackView.directionalLayoutMargins.top = viewModel.screenStyle.defaultVerticalPadding.topPadding
+        bodyStackView.accessibilityIdentifier = "gds-screen-collection-header-stack-view"
         
         scrollingFooterStackView = UIStackView(
             views: [],
@@ -67,7 +70,7 @@ final class CollectionScreenContent {
         layoutReportingCollectionView.accessibilityIdentifier = "gds-screen-collection-view"
         
         // Frames are set by `layoutHeaderAndScrollingFooter()`.
-        for view in [headerStackView, scrollingFooterStackView] {
+        for view in [bodyStackView, scrollingFooterStackView] {
             view.translatesAutoresizingMaskIntoConstraints = true
             layoutReportingCollectionView.addSubview(view)
         }
@@ -104,13 +107,13 @@ final class CollectionScreenContent {
         let width = collectionView.bounds.width
         guard width > 0 else { return }
         
-        let headerHeight = hasBody ? Self.fittingHeight(of: headerStackView, width: width) : 0
+        let headerHeight = hasBody ? Self.fittingHeight(of: bodyStackView, width: width) : 0
         let footerHeight = scrollingFooterStackView.arrangedSubviews.isEmpty
             ? 0
             : Self.fittingHeight(of: scrollingFooterStackView, width: width)
         
-        headerStackView.frame = CGRect(x: 0, y: -headerHeight, width: width, height: headerHeight)
-        headerStackView.isHidden = headerHeight == 0
+        bodyStackView.frame = CGRect(x: 0, y: -headerHeight, width: width, height: headerHeight)
+        bodyStackView.isHidden = headerHeight == 0
         scrollingFooterStackView.frame = CGRect(
             x: 0,
             y: collectionView.contentSize.height,
@@ -120,7 +123,7 @@ final class CollectionScreenContent {
         scrollingFooterStackView.isHidden = footerHeight == 0
         
         var insets = collectionView.contentInset
-        insets.top = headerHeight + DesignSystem.Spacing.default
+        insets.top = headerHeight /* + DesignSystem.Spacing.default*/
         insets.bottom = footerHeight
         guard insets != collectionView.contentInset || !hasAppliedInsets else { return }
         

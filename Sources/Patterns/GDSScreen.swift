@@ -13,13 +13,12 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     /// The collection view and the body and footer laid out around it, when the view
     /// model is a ``GDSCollectionScreenViewModel``.
     private(set) lazy var collectionContent: CollectionScreenContent? = {
-        guard let collectionViewModel = viewModel as? GDSCollectionScreenViewModel else {
+        guard let collectionViewModel = viewModel as? GDSCollectionScreenViewModel & GDSScreenViewModel else {
             return nil
         }
         return CollectionScreenContent(
-            layout: collectionViewModel.makeCollectionViewLayout(),
-            bodyViews: viewModel.body.map { configureAsStackView($0) },
-            horizontalAlignment: viewModel.screenStyle.horizontalAlignment
+            viewModel: collectionViewModel,
+            bodyViews: collectionViewModel.body.map { configureAsStackView($0) }
         )
     }()
     
