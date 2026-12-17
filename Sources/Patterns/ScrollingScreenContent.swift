@@ -46,7 +46,7 @@ final class ScrollingScreenContent: GDSScreenContent {
         scrollView.accessibilityIdentifier = "gds-screen-scrollview"
     }
     
-    func configure(in screen: UIViewController) {
+    func configure(in _: UIViewController) {
         NSLayoutConstraint.activate([
             outerStackView.heightAnchor.constraint(
                 greaterThanOrEqualTo: scrollView.heightAnchor
@@ -57,8 +57,9 @@ final class ScrollingScreenContent: GDSScreenContent {
         ])
     }
     
-    /// Auto Layout positions everything in the scroll view.
-    func layoutScrollingContent() {}
+    func layoutScrollingContent() {
+        // Auto Layout positions everything in the scroll view.
+    }
     
     func addMovableFooter(_ views: [UIView]) {
         for view in views {
