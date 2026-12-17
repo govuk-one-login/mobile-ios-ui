@@ -1,11 +1,6 @@
 import UIKit
 
-protocol GDSScreenProtocol<ViewModel> {
-    associatedtype ViewModel
-    var viewModel: ViewModel { get }
-}
-
-open class GDSScreen: BaseScreen, VoiceOverFocus, @MainActor GDSScreenProtocol {
+open class GDSScreen: BaseScreen, VoiceOverFocus {
     public let viewModel: GDSScreenViewModel
 
     public var initialVoiceOverView: UIView {
