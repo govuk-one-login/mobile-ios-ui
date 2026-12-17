@@ -1,6 +1,13 @@
 import UIKit
 
-open class GDSScreen: BaseScreen, VoiceOverFocus {
+protocol GDSScreenProtocol<ViewModel> {
+    associatedtype ViewModel
+    var viewModel: ViewModel { get }
+}
+
+open class GDSScreen: BaseScreen, VoiceOverFocus, @MainActor GDSScreenProtocol {
+    public let viewModel: GDSScreenViewModel
+
     public var initialVoiceOverView: UIView {
         get throws {
             guard let firstView = firstScrollingContentView else {
@@ -105,8 +112,6 @@ open class GDSScreen: BaseScreen, VoiceOverFocus {
     }()
     
     private(set) var isMovableFooterInScrollView = false
-    
-    public let viewModel: GDSScreenViewModel
     
     public init(
         viewModel: GDSScreenViewModel
