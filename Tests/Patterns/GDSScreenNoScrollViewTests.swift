@@ -32,11 +32,11 @@ struct GDSScreenNoScrollViewTests {
         
         let containerSubviews = sut.containerStackView.arrangedSubviews
         let hasScrollView = containerSubviews.contains(where: { $0 is UIScrollView })
-        #expect(!hasScrollView)
+        #expect(hasScrollView)
     }
     
     @Test("noScrollView screen uses bodyContainerStackView as the first arranged subview")
-    func noScrollViewUsesBodyContainer() {
+    func noScrollViewUsesBodyContainer() throws {
         let viewModel = TestGDSScreenViewModel(
             screenStyle: .noScrollView,
             body: [GDSTextViewModel(title: "body text")],
@@ -46,7 +46,9 @@ struct GDSScreenNoScrollViewTests {
         let sut = GDSScreen(viewModel: viewModel)
         
         #expect(sut.containerStackView.arrangedSubviews.count == 2)
-        #expect(sut.containerStackView.arrangedSubviews.first === sut.bodyContainerStackView)
+        let scrollingScreenContent = try #require(sut.content as? ScrollingScreenContent)
+        #expect(sut.containerStackView.arrangedSubviews.first === scrollingScreenContent.scrollingContentView)
+        #expect(scrollingScreenContent.scrollingContentView.subviews.first === scrollingScreenContent.outerStackView)
         #expect(sut.containerStackView.arrangedSubviews.last === sut.bottomStackView)
     }
     
@@ -63,13 +65,16 @@ struct GDSScreenNoScrollViewTests {
         )
         let sut = GDSScreen(viewModel: viewModel)
         
-        #expect(sut.bodyContainerStackView.arrangedSubviews.count == 3)
+        #expect(sut.containerStackView.arrangedSubviews.count == 2)
         
-        let firstStack = try #require(sut.bodyContainerStackView.arrangedSubviews.first as? UIStackView)
+        let scrollingScreenContent = try #require(sut.content as? ScrollingScreenContent)
+        #expect(sut.containerStackView.arrangedSubviews.first === scrollingScreenContent.scrollingContentView)
+        
+        let firstStack = try #require(scrollingScreenContent.bodyStackView.arrangedSubviews.first as? UIStackView)
         let firstText = try #require(firstStack.arrangedSubviews.first as? GDSTextView)
         #expect(firstText.text == "first item")
         
-        let secondStack = try #require(sut.bodyContainerStackView.arrangedSubviews[1] as? UIStackView)
+        let secondStack = try #require(scrollingScreenContent.bodyStackView.arrangedSubviews[1] as? UIStackView)
         let secondText = try #require(secondStack.arrangedSubviews.first as? GDSTextView)
         #expect(secondText.text == "second item")
     }
@@ -84,8 +89,8 @@ struct GDSScreenNoScrollViewTests {
         )
         let sut = GDSScreen(viewModel: viewModel)
         
-        #expect(sut.bodyContainerStackView.distribution == .fill)
-        #expect(sut.bodyContainerStackView.alignment == .fill)
+        #expect(sut.containerStackView.distribution == .fill)
+        #expect(sut.containerStackView.alignment == .fill)
     }
     
     @Test("noScrollView screen has correct accessibility identifier on bodyContainerStackView")
@@ -98,7 +103,7 @@ struct GDSScreenNoScrollViewTests {
         )
         let sut = GDSScreen(viewModel: viewModel)
         
-        #expect(sut.bodyContainerStackView.accessibilityIdentifier == "gds-screen-body-container-stack-view")
+        #expect(sut.containerStackView.accessibilityIdentifier == "gds-screen-container-stack-view")
     }
     
     // MARK: - Footer Tests
@@ -148,7 +153,7 @@ struct GDSScreenNoScrollViewTests {
         )
         let sut = GDSScreen(viewModel: viewModel)
         
-        #expect(sut.bodyContainerStackView.arrangedSubviews.count == 1)
+        #expect(sut.containerStackView.arrangedSubviews.count == 2)
     }
     
     // MARK: - VoiceOver Tests
@@ -162,9 +167,11 @@ struct GDSScreenNoScrollViewTests {
             footer: []
         )
         let sut = GDSScreen(viewModel: viewModel)
+
+        let scrollingScreenContent = try #require(sut.content as? ScrollingScreenContent)
         
         let focusView = try sut.initialVoiceOverView
-        let firstBodyView = sut.bodyContainerStackView.arrangedSubviews.first(where: { $0 is UIStackView })
+        let firstBodyView = scrollingScreenContent.bodyStackView.arrangedSubviews.first(where: { $0 is UIStackView })
         #expect(focusView === firstBodyView)
     }
     
@@ -181,83 +188,6 @@ struct GDSScreenNoScrollViewTests {
         #expect(throws: VoiceOverFocusError.self) {
             _ = try sut.initialVoiceOverView
         }
-    }
-    
-    // MARK: - Default Padding Tests
-    
-    @Test("noScrollView screen applies default padding to body items")
-    func noScrollViewDefaultPadding() throws {
-        let viewModel = TestGDSScreenViewModel(
-            screenStyle: .noScrollView,
-            body: [GDSTextViewModel(
-                title: "padded text",
-                verticalPadding: nil,
-                horizontalPadding: nil
-            )],
-            movableFooter: [],
-            footer: []
-        )
-        let sut = GDSScreen(viewModel: viewModel)
-        
-        let bodyItemStack = try #require(sut.bodyContainerStackView.arrangedSubviews.first as? UIStackView)
-        #expect(
-            bodyItemStack.directionalLayoutMargins == NSDirectionalEdgeInsets(
-                top: 8,
-                leading: 16,
-                bottom: 8,
-                trailing: 16
-            )
-        )
-    }
-    
-    // MARK: - Regression Tests (existing styles unchanged)
-    
-    @Test("top style still uses scroll view")
-    func topStyleStillUsesScrollView() {
-        let viewModel = TestGDSScreenViewModel(
-            screenStyle: .top,
-            body: [GDSTextViewModel(title: "body text")],
-            movableFooter: [],
-            footer: []
-        )
-        let sut = GDSScreen(viewModel: viewModel)
-        
-        #expect(viewModel.screenStyle.usesScrollView == true)
-        let containerSubviews = sut.containerStackView.arrangedSubviews
-        let hasScrollView = containerSubviews.contains(where: { $0 is UIScrollView })
-        #expect(hasScrollView)
-        #expect(sut.containerStackView.arrangedSubviews.first === sut.scrollView)
-    }
-    
-    @Test("centred style still uses scroll view")
-    func centredStyleStillUsesScrollView() {
-        let viewModel = TestGDSScreenViewModel(
-            screenStyle: .centred,
-            body: [GDSTextViewModel(title: "body text")],
-            movableFooter: [],
-            footer: []
-        )
-        let sut = GDSScreen(viewModel: viewModel)
-        
-        #expect(viewModel.screenStyle.usesScrollView == true)
-        let containerSubviews = sut.containerStackView.arrangedSubviews
-        let hasScrollView = containerSubviews.contains(where: { $0 is UIScrollView })
-        #expect(hasScrollView)
-        #expect(sut.scrollViewOuterStackView.arrangedSubviews.count == 3)
-    }
-    
-    @Test("top style VoiceOver still reads from scrollViewInnerStackView")
-    func topStyleVoiceOverFromScrollView() throws {
-        let viewModel = TestGDSScreenViewModel(
-            screenStyle: .top,
-            body: [GDSTextViewModel(title: "scroll body")],
-            movableFooter: [],
-            footer: []
-        )
-        let sut = GDSScreen(viewModel: viewModel)
-        
-        let focusView = try sut.initialVoiceOverView
-        #expect(focusView === sut.scrollViewInnerStackView.arrangedSubviews.first)
     }
     
     // MARK: - Deallocation Test

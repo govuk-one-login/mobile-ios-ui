@@ -12,8 +12,8 @@ struct GDSScreenViewModelTests {@Test()
         )
         let sut = GDSScreen(viewModel: viewModel)
         
-        #expect(sut.scrollViewOuterStackView.arrangedSubviews.count == 2)
-        #expect(sut.scrollViewInnerStackView.alignment == .fill)
+        #expect(sut.scrollingContent?.outerStackView.arrangedSubviews.count == 2)
+        #expect(sut.content.bodyStackView.alignment == .fill)
     }
     
     @Test()
@@ -25,8 +25,8 @@ struct GDSScreenViewModelTests {@Test()
         )
         let sut = GDSScreen(viewModel: viewModel)
         
-        #expect(sut.scrollViewOuterStackView.arrangedSubviews.count == 2)
-        #expect(sut.scrollViewInnerStackView.alignment == .fill)
+        #expect(sut.scrollingContent?.outerStackView.arrangedSubviews.count == 2)
+        #expect(sut.content.bodyStackView.alignment == .fill)
     }
     
     @Test()
@@ -43,11 +43,11 @@ struct GDSScreenViewModelTests {@Test()
         )
         let sut = GDSScreen(viewModel: viewModel)
         
-        let bodyItemStack = try #require(sut.scrollViewInnerStackView.arrangedSubviews.first as? UIStackView)
+        let bodyItemStack = try #require(sut.content.bodyStackView.arrangedSubviews.first as? UIStackView)
         #expect(bodyItemStack.arrangedSubviews.first is GDSImageView)
         
-        #expect(sut.scrollViewOuterStackView.arrangedSubviews.count == 3)
-        #expect(sut.scrollViewInnerStackView.alignment == .fill)
+        #expect(sut.scrollingContent?.outerStackView.arrangedSubviews.count == 3)
+        #expect(sut.content.bodyStackView.alignment == .fill)
     }
 }
 

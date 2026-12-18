@@ -34,14 +34,14 @@ struct GDSScreenMovableFooterTests: GDSScreenFooterTesting {
         layout(sut, at: portrait)
         #expect(sut.isMovableFooterInScrollView == false)
         #expect(sut.bottomStackView.arrangedSubviews.count == 3)
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 1) // body only
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 1) // body only
 
         // Landscape: footer now exceeds 1/3 of the short viewport, so it is moved
         // into the scroll view to remain reachable.
         layout(sut, at: landscape)
         #expect(sut.isMovableFooterInScrollView == true)
         #expect(sut.bottomStackView.arrangedSubviews.isEmpty)
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 4) // body + 3 footer
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 4) // body + 3 footer
 
         // Back to portrait: the footer must return to the pinned bottom stack.
         // Before the fix this reverse transition did not run against the settled
@@ -49,7 +49,7 @@ struct GDSScreenMovableFooterTests: GDSScreenFooterTesting {
         layout(sut, at: portrait)
         #expect(sut.isMovableFooterInScrollView == false)
         #expect(sut.bottomStackView.arrangedSubviews.count == 3)
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 1)
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 1)
     }
 
     @Test("""
@@ -77,16 +77,16 @@ struct GDSScreenMovableFooterTests: GDSScreenFooterTesting {
         layout(sut, at: portrait)
         #expect(sut.isMovableFooterInScrollView == false)
         #expect(sut.bottomStackView.arrangedSubviews.count == 4) // 3 movable + 1 fixed
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 1) // body only
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 1) // body only
 
         // Landscape: only the movable footer moves; the fixed footer stays pinned.
         layout(sut, at: landscape)
         #expect(sut.isMovableFooterInScrollView == true)
         #expect(sut.bottomStackView.arrangedSubviews.count == 1) // fixed footer only
         #expect(sut.bottomStackView.isHidden == false)
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 4) // body + 3 movable
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 4) // body + 3 movable
         for view in sut.movableFooterViews {
-            #expect(view.superview === sut.scrollViewInnerStackView)
+            #expect(view.superview === sut.content.bodyStackView)
         }
         if let fixed = sut.bottomStackView.arrangedSubviews.first {
             #expect(sut.movableFooterViews.contains { $0 === fixed } == false)
@@ -96,7 +96,7 @@ struct GDSScreenMovableFooterTests: GDSScreenFooterTesting {
         layout(sut, at: portrait)
         #expect(sut.isMovableFooterInScrollView == false)
         #expect(sut.bottomStackView.arrangedSubviews.count == 4)
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 1)
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 1)
         let bottomViews = sut.bottomStackView.arrangedSubviews
         #expect(Array(bottomViews.prefix(3)) == sut.movableFooterViews)
     }
@@ -129,14 +129,14 @@ struct GDSScreenMovableFooterTests: GDSScreenFooterTesting {
         layout(sut, at: viewport, contentSize: .small)
         #expect(sut.isMovableFooterInScrollView == false)
         #expect(sut.bottomStackView.arrangedSubviews.count == 3)
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 1) // body only
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 1) // body only
 
         // Largest accessibility text: the footer now exceeds 1/3 of the screen and
         // is moved into the scroll view so it remains reachable.
         layout(sut, at: viewport, contentSize: .accessibilityExtraExtraExtraLarge)
         #expect(sut.isMovableFooterInScrollView == true)
         #expect(sut.bottomStackView.arrangedSubviews.isEmpty)
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 4) // body + 3 footer
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 4) // body + 3 footer
 
         // Back to small text: the footer must return to the pinned bottom stack.
         // Before the fix the reverse check measured the footer in its scroll-view
@@ -145,6 +145,6 @@ struct GDSScreenMovableFooterTests: GDSScreenFooterTesting {
         layout(sut, at: viewport, contentSize: .small)
         #expect(sut.isMovableFooterInScrollView == false)
         #expect(sut.bottomStackView.arrangedSubviews.count == 3)
-        #expect(sut.scrollViewInnerStackView.arrangedSubviews.count == 1)
+        #expect(sut.content.bodyStackView.arrangedSubviews.count == 1)
     }
 }
